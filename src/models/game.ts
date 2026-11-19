@@ -77,3 +77,21 @@ const schedulerConfig: SchedulerConfig = {
 
   autoCreateNextGame: true,
 };
+
+
+
+
+export interface CurrentGame {
+  id: string;
+  status: GameStatus;
+  hostPlayerId: string | null;
+  createdAt: string;
+  playerCount: number;
+  maxPlayers: number;
+  minPlayers: number;
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+}
