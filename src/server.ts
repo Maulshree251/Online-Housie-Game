@@ -375,7 +375,9 @@ import { gameSchedule } from "./config/gameSchedule";
 import { AnnouncementEngine } from "./game/announcementEngine";
 import { RealtimeEvent } from "./realtime/realtimeEvents";
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
+
+
 
 const {
   httpServer,

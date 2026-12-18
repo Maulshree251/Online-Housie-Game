@@ -288,7 +288,7 @@ const gameScheduler_1 = require("./game/gameScheduler");
 const gameSchedule_1 = require("./config/gameSchedule");
 const announcementEngine_1 = require("./game/announcementEngine");
 const realtimeEvents_1 = require("./realtime/realtimeEvents");
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const { httpServer, gameManager, realtimeService, } = (0, app_1.createApp)();
 const announcementEngine = new announcementEngine_1.AnnouncementEngine(gameManager, (gameId, number) => {
     const game = gameManager.getGame(gameId).getGame();

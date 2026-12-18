@@ -22,9 +22,15 @@ export function createApp() {
         })
     );
 
-    const io = new Server(httpServer, {
-        cors: { origin: "*" },
-    });
+    const allowedOrigin = process.env.CLIENT_URL;
+
+const io = new Server(httpServer, {
+    cors: {
+        origin: allowedOrigin,
+        methods: ["GET", "POST"],
+        credentials: true,
+    },
+});
 
     const gameRepository = new GameRepository();
     const gameManager = new GameManager(gameRepository);
@@ -43,6 +49,10 @@ export function createApp() {
             realtimeService
         )
     );
+
+    app.get("/health", (_req, res) => {
+        res.status(200).json({ status: "ok" });
+    });
 
     app.get("/", (_req, res) => {
         res.send("Tambola server is running!");
