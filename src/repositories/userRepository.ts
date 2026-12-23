@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { User } from "../models/user";
 import { UserModel } from "../database/models/userModel";
 
@@ -55,6 +56,32 @@ export class UserRepository {
         }
 
         return databaseToUser(document);
+    }
+
+    public async findNamesByIds(
+        userIds: string[]
+    ): Promise<Map<string, string>> {
+        if (mongoose.connection.readyState !== 1) {
+            return new Map();
+        }
+
+        const uniqueIds = Array.from(new Set(userIds.filter(Boolean)));
+        if (uniqueIds.length === 0) {
+            return new Map();
+        }
+
+        const documents = await UserModel
+            .find({ id: { $in: uniqueIds } })
+            .select({ id: 1, name: 1, _id: 0 })
+            .lean();
+
+        const names = new Map<string, string>();
+        for (const doc of documents) {
+            if (doc.id && doc.name) {
+                names.set(doc.id, doc.name);
+            }
+        }
+        return names;
     }
 
     public async updatePassword(

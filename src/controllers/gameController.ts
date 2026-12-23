@@ -2,13 +2,40 @@ import { Request, Response } from "express";
 import { GameManager } from "../game/gameManager";
 import { AuthenticatedRequest } from "../middleware/authMiddleware";
 import { generateTicketLayout } from "../tickets/ticketGenerator";
-import { WinnerType } from "../models/game";
+import { Winner, WinnerType } from "../models/game";
 import { GameRepository } from "../repositories/gameRepository";
+import { UserRepository } from "../repositories/userRepository";
 import { RealtimeEvent } from "../realtime/realtimeEvents";
 import { RealtimeService } from "../realtime/realtimeService";
 
 export class GameController {
-    constructor(private gameManager: GameManager, private gameRepository: GameRepository, private realtimeService: RealtimeService) { }
+    constructor(
+        private gameManager: GameManager,
+        private gameRepository: GameRepository,
+        private realtimeService: RealtimeService,
+        private userRepository: UserRepository = new UserRepository()
+    ) { }
+
+    private async resolvePlayerNames(playerIds: string[]): Promise<Map<string, string>> {
+        try {
+            return await this.userRepository.findNamesByIds(playerIds);
+        } catch {
+            // Tests without a database connection fall back to null player names.
+            return new Map();
+        }
+    }
+
+    private formatWinners(winners: Winner[], names: Map<string, string>) {
+        return winners.map((winner) => {
+            const playerName = names.get(winner.playerId);
+            return {
+                playerId: winner.playerId,
+                ...(playerName ? { playerName } : {}),
+                type: winner.type,
+                wonAt: winner.wonAt,
+            };
+        });
+    }
 
     public getCurrentGame = async (
         req: Request,
@@ -153,12 +180,15 @@ export class GameController {
             }
 
             await this.gameManager.saveGame(gameId);
+            const names = await this.resolvePlayerNames([req.userId]);
+            const playerName = names.get(req.userId);
             this.realtimeService.emitToGame(
                 gameId,
                 RealtimeEvent.PLAYER_JOINED,
                 {
                     gameId,
                     playerId: req.userId,
+                    ...(playerName ? { playerName } : {}),
                     playerCount: game.playerTickets.length,
                 }
             );
@@ -255,10 +285,18 @@ export class GameController {
             const gameEngine = this.gameManager.getGame(gameId);
             const game = gameEngine.getGame();
 
-            const players = game.playerTickets.map((player) => ({
-                playerId: player.playerId,
-                isHost: player.playerId === game.hostPlayerId,
-            }));
+            const names = await this.resolvePlayerNames(
+                game.playerTickets.map((player) => player.playerId)
+            );
+
+            const players = game.playerTickets.map((player) => {
+                const playerName = names.get(player.playerId);
+                return {
+                    playerId: player.playerId,
+                    ...(playerName ? { playerName } : {}),
+                    isHost: player.playerId === game.hostPlayerId,
+                };
+            });
 
             res.status(200).json({
                 success: true,
@@ -810,6 +848,8 @@ export class GameController {
                     winner.playerId === req.userId &&
                     winner.type === type
             );
+            const names = await this.resolvePlayerNames([req.userId]);
+            const playerName = names.get(req.userId);
 
             this.realtimeService.emitToGame(
                 gameId,
@@ -817,6 +857,7 @@ export class GameController {
                 {
                     gameId,
                     playerId: req.userId,
+                    ...(playerName ? { playerName } : {}),
                     type: winner?.type,
                     wonAt: winner?.wonAt,
                 }
@@ -834,6 +875,7 @@ export class GameController {
                         completedAt: game.completedAt,
                         winner: {
                             playerId: req.userId,
+                            ...(playerName ? { playerName } : {}),
                             type: winner?.type,
                         },
                     }
@@ -850,6 +892,7 @@ export class GameController {
                     gameId,
                     winner: {
                         playerId: req.userId,
+                        ...(playerName ? { playerName } : {}),
                         type,
                         wonAt: winner?.wonAt,
                     },
@@ -959,12 +1002,15 @@ export class GameController {
 
             const gameEngine = this.gameManager.getGame(gameId);
             const game = gameEngine.getGame();
+            const names = await this.resolvePlayerNames(
+                game.winners.map((winner) => winner.playerId)
+            );
 
             res.status(200).json({
                 success: true,
                 data: {
                     gameId: game.id,
-                    winners: game.winners,
+                    winners: this.formatWinners(game.winners, names),
                 },
             });
         } catch (error) {
@@ -1003,6 +1049,9 @@ export class GameController {
         try {
             const games =
                 await this.gameRepository.findCompletedGames();
+            const names = await this.resolvePlayerNames(
+                games.flatMap((game) => game.winners.map((winner) => winner.playerId))
+            );
 
             const history = games.map((game) => ({
                 id: game.id,
@@ -1012,7 +1061,7 @@ export class GameController {
                 completedAt: game.completedAt,
                 currentRound: game.currentRound,
                 playerCount: game.playerTickets.length,
-                winners: game.winners,
+                winners: this.formatWinners(game.winners, names),
             }));
 
             res.status(200).json({
@@ -1055,6 +1104,10 @@ export class GameController {
                 return;
             }
 
+            const names = await this.resolvePlayerNames(
+                game.winners.map((winner) => winner.playerId)
+            );
+
             res.status(200).json({
                 success: true,
                 data: {
@@ -1070,7 +1123,7 @@ export class GameController {
                             game.numbersAnnouncedThisRound,
                         announcedNumbers: game.announcedNumbers,
                         playerCount: game.playerTickets.length,
-                        winners: game.winners,
+                        winners: this.formatWinners(game.winners, names),
                     },
                 },
             });

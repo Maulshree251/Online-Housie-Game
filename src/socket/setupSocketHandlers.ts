@@ -5,6 +5,7 @@ import { RealtimeEvent } from "../realtime/realtimeEvents";
 
 // Adjust this import path to match your project.
 import { GameManager } from "../game/gameManager";
+import { UserRepository } from "../repositories/userRepository";
 
 interface AuthenticatedSocket extends Socket {
     data: {
@@ -15,7 +16,8 @@ interface AuthenticatedSocket extends Socket {
 
 export function setupSocketHandlers(
     io: Server,
-    gameManager: GameManager
+    gameManager: GameManager,
+    userRepository: UserRepository = new UserRepository()
 ): void {
     // Authenticate every incoming Socket.IO connection.
     io.use((socket, next) => {
@@ -38,7 +40,7 @@ export function setupSocketHandlers(
     io.on("connection", (rawSocket) => {
         const socket = rawSocket as AuthenticatedSocket;
 
-        socket.on("joinGame", ({ gameId }: { gameId: string }) => {
+        socket.on("joinGame", async ({ gameId }: { gameId: string }) => {
             try {
                 const userId = socket.data.userId;
 
@@ -57,6 +59,15 @@ export function setupSocketHandlers(
 
                 socket.join(`game:${gameId}`);
 
+                let names = new Map<string, string>();
+                try {
+                    names = await userRepository.findNamesByIds(
+                        game.winners.map((winner) => winner.playerId)
+                    );
+                } catch {
+                    // Fall back to null playerName if DB lookup fails.
+                }
+
                 socket.emit(RealtimeEvent.GAME_STATE, {
                     event: RealtimeEvent.GAME_STATE,
                     data: {
@@ -65,7 +76,15 @@ export function setupSocketHandlers(
                         currentRound: game.currentRound,
                         announcedNumbers: game.announcedNumbers,
                         playerCount: game.playerTickets.length,
-                        winners: game.winners,
+                        winners: game.winners.map((winner) => {
+                            const playerName = names.get(winner.playerId);
+                            return {
+                                playerId: winner.playerId,
+                                ...(playerName ? { playerName } : {}),
+                                type: winner.type,
+                                wonAt: winner.wonAt,
+                            };
+                        }),
                     },
                 });
             } catch (error) {
