@@ -14,8 +14,8 @@ export interface GameScheduleConfig {
 
 export const gameSchedule: GameScheduleConfig = {
     dayOfWeek: 4, // Saturday
-    hour: 22,     // 10 PM
-    minute: 0,
+    hour: 15,     // 10 PM
+    minute: 5,
 
     maxPlayers: 20,
     minPlayers: 2,
