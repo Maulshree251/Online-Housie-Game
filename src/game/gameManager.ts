@@ -1,6 +1,7 @@
 
 import { GameEngine } from "./gameEngine";
 import { GameRepository } from "../repositories/gameRepository";
+import { gameSchedule } from "../config/gameSchedule";
 
 export class GameManager {
   private games: Map<string, GameEngine>;
@@ -159,10 +160,10 @@ export class GameManager {
     // --------------------------------------------
 
     const newGame = await this.createGame(
-      20,
-      2,
-      10,
-      10
+      gameSchedule.maxPlayers,
+      gameSchedule.minPlayers,
+      gameSchedule.numbersPerRound,
+      gameSchedule.announcementIntervalInSeconds
     );
 
     console.log(

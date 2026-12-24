@@ -78,20 +78,15 @@ describe("Game Scheduler", () => {
         async () => {
             const scheduledTime =
                 new Date(
-                    "2026-10-03T22:00:00"
+                    "2026-10-03T22:00:00+05:30"
                 );
 
             const scheduleConfig: GameScheduleConfig =
             {
                 ...gameSchedule,
-                dayOfWeek:
-                    scheduledTime.getDay(),
-
-                hour:
-                    scheduledTime.getHours(),
-
-                minute:
-                    scheduledTime.getMinutes(),
+                dayOfWeek: 6, // Saturday
+                hour: 22,
+                minute: 0,
             };
 
             scheduler =
@@ -181,25 +176,20 @@ describe("Game Scheduler", () => {
         async () => {
             const currentTime =
                 new Date(
-                    "2026-10-03T21:59:00"
+                    "2026-10-03T21:59:00+05:30"
                 );
 
             const scheduledTime =
                 new Date(
-                    "2026-10-03T22:00:00"
+                    "2026-10-03T22:00:00+05:30"
                 );
 
             const scheduleConfig:
                 GameScheduleConfig = {
                 ...gameSchedule,
-                dayOfWeek:
-                    scheduledTime.getDay(),
-
-                hour:
-                    scheduledTime.getHours(),
-
-                minute:
-                    scheduledTime.getMinutes(),
+                dayOfWeek: 6, // Saturday
+                hour: 22,
+                minute: 0,
             };
 
             scheduler =
@@ -285,7 +275,7 @@ describe("Game Scheduler", () => {
         async () => {
             const scheduledTime =
                 new Date(
-                    "2026-10-03T22:00:00"
+                    "2026-10-03T22:00:00+05:30"
                 );
 
             let currentTime =
@@ -294,14 +284,9 @@ describe("Game Scheduler", () => {
             const scheduleConfig:
                 GameScheduleConfig = {
                 ...gameSchedule,
-                dayOfWeek:
-                    scheduledTime.getDay(),
-
-                hour:
-                    scheduledTime.getHours(),
-
-                minute:
-                    scheduledTime.getMinutes(),
+                dayOfWeek: 6, // Saturday
+                hour: 22,
+                minute: 0,
             };
 
             scheduler =
@@ -369,7 +354,7 @@ describe("Game Scheduler", () => {
 
             currentTime =
                 new Date(
-                    "2026-10-03T22:00:01"
+                    "2026-10-03T22:00:01+05:30"
                 );
 
             await (

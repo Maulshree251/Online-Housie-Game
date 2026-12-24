@@ -6,6 +6,19 @@ import {
 import { RealtimeService } from "../realtime/realtimeService";
 import { RealtimeEvent } from "../realtime/realtimeEvents";
 
+const DEFAULT_GRACE_WINDOW_SECONDS = 300;
+const DEFAULT_TIME_ZONE = "Asia/Kolkata";
+
+interface ScheduleDateParts {
+    year: number;
+    month: number;
+    day: number;
+    dayOfWeek: number;
+    hour: number;
+    minute: number;
+    second: number;
+}
+
 export class GameScheduler {
     private gameManager: GameManager;
     private announcementEngine: AnnouncementEngine;
@@ -16,17 +29,57 @@ export class GameScheduler {
     private currentExecution: Promise<void> | null = null;
 
     private nowProvider: () => Date;
+    private readonly graceWindowSeconds: number;
+    private readonly formatter: Intl.DateTimeFormat;
+
     constructor(
         gameManager: GameManager,
         announcementEngine: AnnouncementEngine,
         config: GameScheduleConfig,
         private realtimeService: RealtimeService,
-        nowProvider: () => Date = () => new Date()
+        nowProvider: () => Date = () => new Date(),
+        graceWindowSeconds: number = DEFAULT_GRACE_WINDOW_SECONDS,
+        timeZone: string = DEFAULT_TIME_ZONE
     ) {
         this.gameManager = gameManager;
         this.announcementEngine = announcementEngine;
         this.config = config;
         this.nowProvider = nowProvider;
+        this.graceWindowSeconds = graceWindowSeconds;
+        this.formatter = new Intl.DateTimeFormat("en-US", {
+            timeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hourCycle: "h23",
+        });
+    }
+
+    private getScheduleDateParts(date: Date): ScheduleDateParts {
+        const values: Record<string, number> = {};
+
+        for (const part of this.formatter.formatToParts(date)) {
+            if (part.type !== "literal") {
+                values[part.type] = Number(part.value);
+            }
+        }
+
+        const year = values.year ?? 0;
+        const month = values.month ?? 1;
+        const day = values.day ?? 1;
+
+        return {
+            year,
+            month,
+            day,
+            dayOfWeek: new Date(Date.UTC(year, month - 1, day)).getUTCDay(),
+            hour: values.hour ?? 0,
+            minute: values.minute ?? 0,
+            second: values.second ?? 0,
+        };
     }
 
     public start(): void {
@@ -71,29 +124,37 @@ export class GameScheduler {
     private async checkSchedule(): Promise<void> {
         try {
             const now = this.nowProvider();
+            const parts = this.getScheduleDateParts(now);
 
-            const day = now.getDay();
-            const hour = now.getHours();
-            const minute = now.getMinutes();
+            if (parts.dayOfWeek !== this.config.dayOfWeek) {
+                return;
+            }
 
+            const scheduledSeconds =
+                this.config.hour * 3600 + this.config.minute * 60;
+            const currentSeconds =
+                parts.hour * 3600 + parts.minute * 60 + parts.second;
+            const secondsSinceSchedule = currentSeconds - scheduledSeconds;
+
+            // Trigger at the scheduled time and keep retrying during a short
+            // grace window (e.g. if the server restarted late or players are
+            // still joining). Never trigger before the scheduled time.
             if (
-                day !== this.config.dayOfWeek ||
-                hour !== this.config.hour ||
-                minute !== this.config.minute
+                secondsSinceSchedule < 0 ||
+                secondsSinceSchedule > this.graceWindowSeconds
             ) {
                 return;
             }
 
             const scheduleKey =
-                `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${hour}:${minute}`;
+                `${parts.year}-${parts.month}-${parts.day}-` +
+                `${this.config.hour}:${this.config.minute}`;
 
             if (this.lastScheduleKey === scheduleKey) {
                 return;
             }
 
-            this.lastScheduleKey = scheduleKey;
-
-            await this.startWeeklyRound();
+            await this.startWeeklyRound(scheduleKey);
 
         } catch (error) {
             console.error("Scheduler error:", error);
@@ -101,7 +162,7 @@ export class GameScheduler {
     }
 
 
-    private async startWeeklyRound(): Promise<void> {
+    private async startWeeklyRound(scheduleKey?: string): Promise<void> {
 
         // --------------------------------------------
         // 1. Check whether a game is already ACTIVE
@@ -151,6 +212,10 @@ export class GameScheduler {
 
             // IMPORTANT:
             // Wait for the complete announcement round.
+            if (scheduleKey) {
+                this.lastScheduleKey = scheduleKey;
+            }
+
             await this.announcementEngine.runWeeklyRound(
                 game.id
             );
@@ -166,7 +231,8 @@ export class GameScheduler {
 
         if (!waitingGame) {
             console.log(
-                "No waiting game available for this Saturday."
+                "No waiting game available for this scheduled game. " +
+                "Will retry during the grace window."
             );
 
             return;
@@ -185,7 +251,8 @@ export class GameScheduler {
             console.log(
                 `Waiting game ${game.id} has only ` +
                 `${game.playerTickets.length} player(s). ` +
-                `Minimum required: ${game.config.minPlayers}.`
+                `Minimum required: ${game.config.minPlayers}. ` +
+                `Will retry during the grace window.`
             );
 
             return;
@@ -224,6 +291,11 @@ export class GameScheduler {
             waitingGame.getGame().config.announcementIntervalInSeconds
         );
 
+        // Mark the scheduled occurrence as handled only after the game has
+        // actually started, so a failure to meet minimum players can retry.
+        if (scheduleKey) {
+            this.lastScheduleKey = scheduleKey;
+        }
 
         await this.announcementEngine.runWeeklyRound(
             game.id

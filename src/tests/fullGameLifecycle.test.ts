@@ -42,13 +42,28 @@ describe("Full Game Lifecycle", () => {
                 }
             );
 
-        const now = new Date();
+        const nowParts = Object.fromEntries(
+            new Intl.DateTimeFormat("en-US", {
+                timeZone: "Asia/Kolkata",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                hourCycle: "h23",
+            })
+                .formatToParts(new Date())
+                .filter((part) => part.type !== "literal")
+                .map((part) => [part.type, Number(part.value)])
+        );
 
         const scheduleConfig: GameScheduleConfig = {
             ...gameSchedule,
-            dayOfWeek: now.getDay(),
-            hour: now.getHours(),
-            minute: now.getMinutes(),
+            dayOfWeek: new Date(
+                Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day)
+            ).getUTCDay(),
+            hour: nowParts.hour,
+            minute: nowParts.minute,
         };
 
 

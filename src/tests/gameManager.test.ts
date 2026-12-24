@@ -46,7 +46,7 @@ describe("GameScheduler", () => {
             id: "game-1",
             status: "ACTIVE",
             currentRound: 1,
-            roundStartedAt: new Date("2026-10-10T22:00:00"),
+            roundStartedAt: new Date("2026-10-10T22:00:00+05:30"),
             playerTickets: [{ playerId: "player-1" }, { playerId: "player-2" }],
             config: {
                 minPlayers: 2,
@@ -72,11 +72,13 @@ describe("GameScheduler", () => {
         };
     };
 
-    const createScheduler = () => {
+    const createScheduler = (
+        scheduleConfig: GameScheduleConfig = config
+    ) => {
         scheduler = new GameScheduler(
             gameManager as unknown as GameManager,
             announcementEngine as unknown as AnnouncementEngine,
-            config,
+            scheduleConfig,
             realtimeService as unknown as RealtimeService,
             () => new Date(now)
         );
@@ -85,7 +87,7 @@ describe("GameScheduler", () => {
     beforeEach(() => {
         jest.useFakeTimers();
 
-        now = new Date("2026-10-10T22:00:00");
+        now = new Date("2026-10-10T22:00:00+05:30");
 
         activeGame = null;
         waitingGame = null;
@@ -118,7 +120,7 @@ describe("GameScheduler", () => {
     });
 
     it("does not start a round before the configured schedule", async () => {
-        now = new Date("2026-10-10T21:59:00");
+        now = new Date("2026-10-10T21:59:00+05:30");
 
         waitingGame = createGameEngineMock({
             status: "WAITING",
@@ -259,5 +261,73 @@ describe("GameScheduler", () => {
         scheduler.stop();
 
         expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it("uses IST scheduled time even when the server clock is UTC", async () => {
+        const istConfig: GameScheduleConfig = {
+            ...config,
+            dayOfWeek: 4, // Thursday
+            hour: 15,
+            minute: 30,
+        };
+
+        // 10:00 UTC = 15:30 IST on Thursday
+        now = new Date("2026-12-24T10:00:00Z");
+        waitingGame = createGameEngineMock({ status: "WAITING" });
+
+        createScheduler(istConfig);
+        scheduler.start();
+        await scheduler.waitForCurrentExecution();
+
+        expect(waitingGame.startGame).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not start at 15:30 UTC when IST time is 21:00", async () => {
+        const istConfig: GameScheduleConfig = {
+            ...config,
+            dayOfWeek: 4, // Thursday
+            hour: 15,
+            minute: 30,
+        };
+
+        // 15:30 UTC = 21:00 IST on Thursday
+        now = new Date("2026-12-24T15:30:00Z");
+        waitingGame = createGameEngineMock({ status: "WAITING" });
+
+        createScheduler(istConfig);
+        scheduler.start();
+        await scheduler.waitForCurrentExecution();
+
+        expect(waitingGame.startGame).not.toHaveBeenCalled();
+    });
+
+    it("retries during the grace window until the game is eligible", async () => {
+        waitingGame = createGameEngineMock({
+            status: "WAITING",
+            playerTickets: [{ playerId: "player-1" }],
+        });
+
+        scheduler.start();
+        await scheduler.waitForCurrentExecution();
+
+        expect(waitingGame.startGame).not.toHaveBeenCalled();
+
+        waitingGame.game.playerTickets.push({ playerId: "player-2" });
+        now = new Date("2026-10-10T22:00:20+05:30");
+
+        await jest.advanceTimersByTimeAsync(1000);
+        await scheduler.waitForCurrentExecution();
+
+        expect(waitingGame.startGame).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not start after the grace window has expired", async () => {
+        now = new Date("2026-10-10T22:05:01+05:30");
+        waitingGame = createGameEngineMock({ status: "WAITING" });
+
+        scheduler.start();
+        await scheduler.waitForCurrentExecution();
+
+        expect(waitingGame.startGame).not.toHaveBeenCalled();
     });
 });
