@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -10,11 +10,15 @@ import {
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { authApi } from "../../api/authApi";
-import { colors } from "../../theme/colors";
+import { useTheme } from "../../context/ThemeContext";
+import { ThemeColors } from "../../theme/colors";
 
 type Props = NativeStackScreenProps<any, "ForgotPassword">;
 
 export function ForgotPasswordScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [email, setEmail] = useState("");
   const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -96,7 +100,7 @@ export function ForgotPasswordScreen({ navigation }: Props) {
               onPress={handleRequest}
             >
               {loading ? (
-                <ActivityIndicator color={colors.inkOnGold} />
+                <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <Text style={styles.primaryBtnText}>Get Reset Token</Text>
               )}
@@ -128,7 +132,7 @@ export function ForgotPasswordScreen({ navigation }: Props) {
               onPress={handleReset}
             >
               {loading ? (
-                <ActivityIndicator color={colors.inkOnGold} />
+                <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <Text style={styles.primaryBtnText}>Update Password</Text>
               )}
@@ -140,66 +144,63 @@ export function ForgotPasswordScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.bg },
-  container: { flexGrow: 1, justifyContent: "center", padding: 22 },
-  title: { fontSize: 26, fontWeight: "800", color: colors.text },
-  subtitle: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginTop: 6,
-    marginBottom: 20,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 18,
-  },
-  errorBox: {
-    backgroundColor: colors.dangerSoft,
-    color: colors.danger,
-    padding: 10,
-    borderRadius: 10,
-    fontSize: 13,
-    marginBottom: 12,
-  },
-  infoBox: {
-    backgroundColor: colors.emeraldSoft,
-    color: colors.emerald,
-    padding: 10,
-    borderRadius: 10,
-    fontSize: 13,
-    marginBottom: 12,
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.textSecondary,
-    marginBottom: 6,
-    marginTop: 10,
-  },
-  input: {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: colors.text,
-    fontSize: 15,
-  },
-  primaryBtn: {
-    backgroundColor: colors.gold,
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: "center",
-    marginTop: 20,
-  },
-  primaryBtnText: {
-    color: colors.inkOnGold,
-    fontSize: 15,
-    fontWeight: "800",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    flex: { flex: 1, backgroundColor: colors.bg },
+    container: { flexGrow: 1, justifyContent: "center", padding: 22 },
+    title: { fontSize: 26, fontWeight: "800", color: colors.text },
+    subtitle: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginTop: 6,
+      marginBottom: 20,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 18,
+    },
+    errorBox: {
+      backgroundColor: colors.dangerSoft,
+      color: colors.danger,
+      padding: 10,
+      borderRadius: 10,
+      fontSize: 13,
+      marginBottom: 12,
+    },
+    infoBox: {
+      backgroundColor: colors.emeraldSoft,
+      color: colors.emerald,
+      padding: 10,
+      borderRadius: 10,
+      fontSize: 13,
+      marginBottom: 12,
+    },
+    label: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textSecondary,
+      marginBottom: 6,
+      marginTop: 10,
+    },
+    input: {
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      color: colors.text,
+      fontSize: 15,
+    },
+    primaryBtn: {
+      backgroundColor: colors.electric,
+      borderRadius: 12,
+      paddingVertical: 14,
+      alignItems: "center",
+      marginTop: 20,
+    },
+    primaryBtnText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
+  });

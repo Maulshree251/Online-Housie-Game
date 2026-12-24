@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -18,9 +18,10 @@ import { ClaimPanel } from "../../components/ClaimPanel";
 import { NumberBoard } from "../../components/NumberBoard";
 import { TicketGrid } from "../../components/TicketGrid";
 import { useAuth } from "../../context/AuthContext";
+import { useTheme } from "../../context/ThemeContext";
 import { createGameSocket } from "../../socket/gameSocket";
 import { getTokens } from "../../storage/tokenStorage";
-import { colors } from "../../theme/colors";
+import { ThemeColors } from "../../theme/colors";
 import {
   CurrentGame,
   GameDetails,
@@ -37,6 +38,9 @@ import {
 
 export function GameScreen() {
   const { user } = useAuth();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -304,7 +308,7 @@ export function GameScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.gold} />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Connecting to TambolaNight...</Text>
       </View>
     );
@@ -324,7 +328,7 @@ export function GameScreen() {
         <RefreshControl
           refreshing={refreshing}
           onRefresh={() => void loadGame(true)}
-          tintColor={colors.gold}
+          tintColor={colors.primary}
         />
       }
     >
@@ -337,7 +341,6 @@ export function GameScreen() {
         </View>
       ) : null}
 
-      {/* Status Header Card */}
       <View style={styles.heroCard}>
         <View style={styles.heroTop}>
           <View
@@ -349,13 +352,13 @@ export function GameScreen() {
             <View
               style={[
                 styles.statusDot,
-                { backgroundColor: isActive ? colors.emerald : colors.gold },
+                { backgroundColor: isActive ? colors.electric : colors.primary },
               ]}
             />
             <Text
               style={[
                 styles.statusLabel,
-                { color: isActive ? colors.emerald : colors.gold },
+                { color: isActive ? colors.electric : colors.primary },
               ]}
             >
               {isActive
@@ -396,10 +399,14 @@ export function GameScreen() {
             onPress={handleJoin}
           >
             {busyAction ? (
-              <ActivityIndicator color={colors.inkOnGold} />
+              <ActivityIndicator color={colors.inkOnPrimary} />
             ) : (
               <>
-                <Ionicons name="ticket" size={18} color={colors.inkOnGold} />
+                <Ionicons
+                  name="ticket"
+                  size={18}
+                  color={colors.inkOnPrimary}
+                />
                 <Text style={styles.primaryBtnText}>
                   Register & Get My Ticket
                 </Text>
@@ -423,7 +430,7 @@ export function GameScreen() {
             <Ionicons
               name="information-circle-outline"
               size={18}
-              color={colors.gold}
+              color={colors.lavender}
             />
             <Text style={styles.spectatorText}>
               Game in progress. Registration reopens after Full House.
@@ -432,7 +439,6 @@ export function GameScreen() {
         ) : null}
       </View>
 
-      {/* Player's Ticket */}
       {ticket ? (
         <TicketGrid
           ticket={ticket}
@@ -443,7 +449,6 @@ export function GameScreen() {
         />
       ) : null}
 
-      {/* Claim Prizes */}
       {currentGame ? (
         <ClaimPanel
           ticket={ticket}
@@ -456,12 +461,10 @@ export function GameScreen() {
         />
       ) : null}
 
-      {/* Live 1-90 Board */}
       {isActive && isParticipant ? (
         <NumberBoard announcedNumbers={announcedNumbers} />
       ) : null}
 
-      {/* Family Players List */}
       <View style={styles.card}>
         <Text style={styles.kicker}>PLAYERS · {players.length}</Text>
         {players.length === 0 ? (
@@ -493,121 +496,126 @@ export function GameScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.bg },
-  container: { padding: 16, gap: 14, paddingBottom: 32 },
-  center: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-  },
-  loadingText: { color: colors.textSecondary, fontSize: 14 },
-  errorBanner: {
-    backgroundColor: colors.dangerSoft,
-    borderRadius: 12,
-    padding: 12,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  errorText: { color: colors.danger, fontSize: 13, flex: 1 },
-  retryText: { color: colors.gold, fontWeight: "700", marginLeft: 10 },
-  heroCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    padding: 16,
-  },
-  heroTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  statusPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  statusLive: { backgroundColor: colors.emeraldSoft },
-  statusWait: { backgroundColor: colors.goldSoft },
-  statusDot: { width: 7, height: 7, borderRadius: 4 },
-  statusLabel: { fontSize: 11, fontWeight: "800", letterSpacing: 0.6 },
-  socketLabel: { fontSize: 11, color: colors.emerald, fontWeight: "600" },
-  heroTitle: { fontSize: 21, fontWeight: "800", color: colors.text },
-  heroSub: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 5,
-    lineHeight: 19,
-  },
-  primaryBtn: {
-    backgroundColor: colors.gold,
-    borderRadius: 12,
-    paddingVertical: 13,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 14,
-  },
-  primaryBtnText: { color: colors.inkOnGold, fontWeight: "800", fontSize: 14 },
-  secondaryBtn: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingVertical: 11,
-    alignItems: "center",
-    marginTop: 14,
-  },
-  secondaryBtnText: {
-    color: colors.textSecondary,
-    fontWeight: "700",
-    fontSize: 13,
-  },
-  spectatorNote: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 12,
-    backgroundColor: colors.goldSoft,
-    padding: 10,
-    borderRadius: 12,
-  },
-  spectatorText: {
-    color: colors.text,
-    fontSize: 12,
-    flex: 1,
-    lineHeight: 17,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-  },
-  kicker: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1,
-    color: colors.gold,
-    marginBottom: 10,
-  },
-  emptyText: { color: colors.textMuted, fontSize: 13 },
-  playerWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  playerChip: {
-    backgroundColor: colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  playerChipText: { color: colors.text, fontSize: 12, fontWeight: "600" },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    flex: { flex: 1, backgroundColor: colors.bg },
+    container: { padding: 16, gap: 14, paddingBottom: 32 },
+    center: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 12,
+    },
+    loadingText: { color: colors.textSecondary, fontSize: 14 },
+    errorBanner: {
+      backgroundColor: colors.dangerSoft,
+      borderRadius: 12,
+      padding: 12,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    errorText: { color: colors.danger, fontSize: 13, flex: 1 },
+    retryText: { color: colors.electric, fontWeight: "700", marginLeft: 10 },
+    heroCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      padding: 16,
+    },
+    heroTop: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 10,
+    },
+    statusPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+    },
+    statusLive: { backgroundColor: colors.electricSoft },
+    statusWait: { backgroundColor: colors.primarySoft },
+    statusDot: { width: 7, height: 7, borderRadius: 4 },
+    statusLabel: { fontSize: 11, fontWeight: "800", letterSpacing: 0.6 },
+    socketLabel: { fontSize: 11, color: colors.emerald, fontWeight: "600" },
+    heroTitle: { fontSize: 21, fontWeight: "800", color: colors.text },
+    heroSub: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 5,
+      lineHeight: 19,
+    },
+    primaryBtn: {
+      backgroundColor: colors.electric,
+      borderRadius: 12,
+      paddingVertical: 13,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      marginTop: 14,
+    },
+    primaryBtnText: {
+      color: "#FFFFFF",
+      fontWeight: "800",
+      fontSize: 14,
+    },
+    secondaryBtn: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingVertical: 11,
+      alignItems: "center",
+      marginTop: 14,
+    },
+    secondaryBtnText: {
+      color: colors.textSecondary,
+      fontWeight: "700",
+      fontSize: 13,
+    },
+    spectatorNote: {
+      flexDirection: "row",
+      gap: 8,
+      marginTop: 12,
+      backgroundColor: colors.lavenderSoft,
+      padding: 10,
+      borderRadius: 12,
+    },
+    spectatorText: {
+      color: colors.text,
+      fontSize: 12,
+      flex: 1,
+      lineHeight: 17,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+    },
+    kicker: {
+      fontSize: 11,
+      fontWeight: "700",
+      letterSpacing: 1,
+      color: colors.lavender,
+      marginBottom: 10,
+    },
+    emptyText: { color: colors.textMuted, fontSize: 13 },
+    playerWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    playerChip: {
+      backgroundColor: colors.surfaceElevated,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 999,
+    },
+    playerChipText: { color: colors.text, fontSize: 12, fontWeight: "600" },
+  });

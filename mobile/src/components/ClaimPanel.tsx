@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../theme/colors";
+import { useTheme } from "../context/ThemeContext";
+import { ThemeColors } from "../theme/colors";
 import { Ticket, Winner, WinnerType } from "../types/api";
 import {
   canClaimCategory,
@@ -28,6 +29,9 @@ export function ClaimPanel({
   isGameActive,
   onSelectCategory,
 }: ClaimPanelProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   return (
     <View style={styles.card}>
       <Text style={styles.kicker}>PRIZE CATEGORIES</Text>
@@ -38,7 +42,10 @@ export function ClaimPanel({
           const check =
             ticket && isParticipant && isGameActive
               ? canClaimCategory(ticket, markedNumbers, category.type, winners)
-              : { eligible: false, reason: isGameActive ? "Spectator" : "Not live" };
+              : {
+                  eligible: false,
+                  reason: isGameActive ? "Spectator" : "Not live",
+                };
 
           return (
             <View key={category.type} style={styles.item}>
@@ -57,7 +64,7 @@ export function ClaimPanel({
 
               {winner ? (
                 <View style={styles.wonPill}>
-                  <Ionicons name="trophy" size={13} color={colors.gold} />
+                  <Ionicons name="trophy" size={13} color={colors.primary} />
                   <Text style={styles.wonText}>Claimed</Text>
                 </View>
               ) : check.eligible ? (
@@ -80,88 +87,60 @@ export function ClaimPanel({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-  },
-  kicker: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1,
-    color: colors.gold,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 3,
-    marginBottom: 12,
-  },
-  list: {
-    gap: 10,
-  },
-  item: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: 14,
-    padding: 12,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  itemLeft: {
-    flex: 1,
-  },
-  itemTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  itemDesc: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  wonPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: colors.goldSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  wonText: {
-    color: colors.gold,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  claimBtn: {
-    backgroundColor: colors.gold,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  claimBtnText: {
-    color: colors.inkOnGold,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  lockedPill: {
-    backgroundColor: colors.bg,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    maxWidth: 135,
-  },
-  lockedText: {
-    color: colors.textMuted,
-    fontSize: 11,
-    textAlign: "right",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+    },
+    kicker: {
+      fontSize: 11,
+      fontWeight: "700",
+      letterSpacing: 1,
+      color: colors.lavender,
+      marginBottom: 12,
+    },
+    list: { gap: 10 },
+    item: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: 14,
+      padding: 12,
+      gap: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    itemLeft: { flex: 1 },
+    itemTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
+    itemDesc: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+    wonPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 999,
+    },
+    wonText: { color: colors.primary, fontSize: 12, fontWeight: "700" },
+    claimBtn: {
+      backgroundColor: colors.electric,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 10,
+    },
+    claimBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
+    lockedPill: {
+      backgroundColor: colors.bg,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 10,
+      maxWidth: 135,
+    },
+    lockedText: { color: colors.textMuted, fontSize: 11, textAlign: "right" },
+  });

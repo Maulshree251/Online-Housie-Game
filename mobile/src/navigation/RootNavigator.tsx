@@ -1,10 +1,15 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { DarkTheme, NavigationContainer } from "@react-navigation/native";
+import {
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+} from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
 import { ForgotPasswordScreen } from "../screens/auth/ForgotPasswordScreen";
 import { LoginScreen } from "../screens/auth/LoginScreen";
 import { RegisterScreen } from "../screens/auth/RegisterScreen";
@@ -12,26 +17,17 @@ import { GameScreen } from "../screens/game/GameScreen";
 import { HistoryDetailScreen } from "../screens/history/HistoryDetailScreen";
 import { HistoryScreen } from "../screens/history/HistoryScreen";
 import { ProfileScreen } from "../screens/profile/ProfileScreen";
+import { NewPasswordScreen } from "../screens/settings/NewPasswordScreen";
 import { SettingsScreen } from "../screens/settings/SettingsScreen";
-import { colors } from "../theme/colors";
+import { VerifyPasswordScreen } from "../screens/settings/VerifyPasswordScreen";
 
 const AuthStack = createNativeStackNavigator();
 const HistoryStack = createNativeStackNavigator();
+const SettingsStack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
-const navTheme = {
-  ...DarkTheme,
-  colors: {
-    ...DarkTheme.colors,
-    background: colors.bg,
-    card: colors.surface,
-    text: colors.text,
-    border: colors.border,
-    primary: colors.gold,
-  },
-};
-
 function HistoryStackNavigator() {
+  const { colors } = useTheme();
   return (
     <HistoryStack.Navigator
       screenOptions={{
@@ -53,7 +49,36 @@ function HistoryStackNavigator() {
   );
 }
 
+function SettingsStackNavigator() {
+  const { colors } = useTheme();
+  return (
+    <SettingsStack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.surface },
+        headerTintColor: colors.text,
+      }}
+    >
+      <SettingsStack.Screen
+        name="SettingsMain"
+        component={SettingsScreen}
+        options={{ title: "Settings" }}
+      />
+      <SettingsStack.Screen
+        name="VerifyPassword"
+        component={VerifyPasswordScreen}
+        options={{ title: "Change Password" }}
+      />
+      <SettingsStack.Screen
+        name="NewPassword"
+        component={NewPasswordScreen}
+        options={{ title: "New Password" }}
+      />
+    </SettingsStack.Navigator>
+  );
+}
+
 function MainTabs() {
+  const { colors } = useTheme();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -63,7 +88,7 @@ function MainTabs() {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
         },
-        tabBarActiveTintColor: colors.gold,
+        tabBarActiveTintColor: colors.electric,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarIcon: ({ color, size }) => {
           const icon =
@@ -95,8 +120,8 @@ function MainTabs() {
       />
       <Tab.Screen
         name="Settings"
-        component={SettingsScreen}
-        options={{ title: "Settings" }}
+        component={SettingsStackNavigator}
+        options={{ title: "Settings", headerShown: false }}
       />
     </Tab.Navigator>
   );
@@ -104,6 +129,22 @@ function MainTabs() {
 
 export function RootNavigator() {
   const { user, isLoading } = useAuth();
+  const { mode, colors } = useTheme();
+
+  const navTheme = useMemo(() => {
+    const base = mode === "dark" ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        background: colors.bg,
+        card: colors.surface,
+        text: colors.text,
+        border: colors.border,
+        primary: colors.primary,
+      },
+    };
+  }, [mode, colors]);
 
   if (isLoading) {
     return (
@@ -115,7 +156,7 @@ export function RootNavigator() {
           justifyContent: "center",
         }}
       >
-        <ActivityIndicator size="large" color={colors.gold} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -8,7 +8,8 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "../theme/colors";
+import { useTheme } from "../context/ThemeContext";
+import { ThemeColors } from "../theme/colors";
 import { Ticket, WinnerType } from "../types/api";
 import { getCategoryLabel, getQualifyingNumbers } from "../utils/tambolaRules";
 
@@ -31,6 +32,9 @@ export function ClaimConfirmModal({
   onConfirm,
   onCancel,
 }: ClaimConfirmModalProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   if (!category || !ticket) return null;
 
   const qualifying = getQualifyingNumbers(ticket, markedNumbers, category);
@@ -40,7 +44,11 @@ export function ClaimConfirmModal({
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.iconWrap}>
-            <Ionicons name="shield-checkmark" size={28} color={colors.gold} />
+            <Ionicons
+              name="shield-checkmark"
+              size={28}
+              color={colors.electric}
+            />
           </View>
 
           <Text style={styles.title}>Verify Ticket Before Claim</Text>
@@ -80,7 +88,7 @@ export function ClaimConfirmModal({
               onPress={onConfirm}
             >
               {submitting ? (
-                <ActivityIndicator color={colors.inkOnGold} size="small" />
+                <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
                 <Text style={styles.confirmText}>Confirm & Claim</Text>
               )}
@@ -92,98 +100,82 @@ export function ClaimConfirmModal({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(5, 8, 18, 0.78)",
-    justifyContent: "center",
-    padding: 20,
-  },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    padding: 20,
-    alignItems: "center",
-  },
-  iconWrap: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: colors.goldSoft,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    textAlign: "center",
-    marginTop: 6,
-    lineHeight: 19,
-  },
-  highlight: {
-    color: colors.gold,
-    fontWeight: "700",
-  },
-  numbersBox: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: 8,
-    marginVertical: 16,
-  },
-  chip: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: colors.gold,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chipText: {
-    color: colors.inkOnGold,
-    fontWeight: "800",
-    fontSize: 14,
-  },
-  warningText: {
-    fontSize: 12,
-    color: colors.emerald,
-    textAlign: "center",
-    marginBottom: 14,
-  },
-  actions: {
-    flexDirection: "row",
-    gap: 10,
-    width: "100%",
-  },
-  cancelBtn: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-  },
-  cancelText: {
-    color: colors.textSecondary,
-    fontWeight: "700",
-  },
-  confirmBtn: {
-    flex: 1.4,
-    paddingVertical: 13,
-    borderRadius: 12,
-    backgroundColor: colors.gold,
-    alignItems: "center",
-  },
-  confirmText: {
-    color: colors.inkOnGold,
-    fontWeight: "800",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: "rgba(19, 15, 33, 0.72)",
+      justifyContent: "center",
+      padding: 20,
+    },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderRadius: 22,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      padding: 20,
+      alignItems: "center",
+    },
+    iconWrap: {
+      width: 54,
+      height: 54,
+      borderRadius: 27,
+      backgroundColor: colors.electricSoft,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 12,
+    },
+    title: { fontSize: 18, fontWeight: "800", color: colors.text },
+    subtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      textAlign: "center",
+      marginTop: 6,
+      lineHeight: 19,
+    },
+    highlight: { color: colors.electric, fontWeight: "700" },
+    numbersBox: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "center",
+      gap: 8,
+      marginVertical: 16,
+    },
+    chip: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    chipText: {
+      color: colors.inkOnPrimary,
+      fontWeight: "800",
+      fontSize: 14,
+    },
+    warningText: {
+      fontSize: 12,
+      color: colors.emerald,
+      textAlign: "center",
+      marginBottom: 14,
+    },
+    actions: { flexDirection: "row", gap: 10, width: "100%" },
+    cancelBtn: {
+      flex: 1,
+      paddingVertical: 13,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+    },
+    cancelText: { color: colors.textSecondary, fontWeight: "700" },
+    confirmBtn: {
+      flex: 1.4,
+      paddingVertical: 13,
+      borderRadius: 12,
+      backgroundColor: colors.electric,
+      alignItems: "center",
+    },
+    confirmText: { color: "#FFFFFF", fontWeight: "800" },
+  });

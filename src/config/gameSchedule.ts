@@ -13,7 +13,7 @@ export interface GameScheduleConfig {
 }
 
 export const gameSchedule: GameScheduleConfig = {
-    dayOfWeek: 6, // Saturday
+    dayOfWeek: 4, // Saturday
     hour: 22,     // 10 PM
     minute: 0,
 

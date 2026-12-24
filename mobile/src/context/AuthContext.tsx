@@ -1,7 +1,13 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { authApi } from "../api/authApi";
-import { setOnUnauthorizedHandler } from "../api/client";
-import { clearTokens, getTokens, saveTokens } from "../storage/tokenStorage";
+import { ApiError, setOnUnauthorizedHandler } from "../api/client";
+import {
+  clearTokens,
+  getCachedUser,
+  getTokens,
+  saveCachedUser,
+  saveTokens,
+} from "../storage/tokenStorage";
 import { UserProfile } from "../types/api";
 
 interface AuthContextValue {
@@ -26,14 +32,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
-        const { accessToken, refreshToken } = await getTokens();
-        if (accessToken || refreshToken) {
-          const profile = await authApi.getMe();
-          setUser(profile);
+        const [{ accessToken, refreshToken }, cachedUser] = await Promise.all([
+          getTokens(),
+          getCachedUser(),
+        ]);
+
+        if (!accessToken && !refreshToken) {
+          return;
         }
-      } catch {
-        await clearTokens();
-        setUser(null);
+
+        if (cachedUser) {
+          setUser(cachedUser);
+          setIsLoading(false);
+        }
+
+        const profile = await authApi.getMe();
+        setUser(profile);
+        await saveCachedUser(profile);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          await clearTokens();
+          setUser(null);
+        }
       } finally {
         setIsLoading(false);
       }
@@ -44,7 +64,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string) => {
     const session = await authApi.login({ email, password });
-    await saveTokens(session.accessToken, session.refreshToken);
+    await Promise.all([
+      saveTokens(session.accessToken, session.refreshToken),
+      saveCachedUser(session.user),
+    ]);
     setUser(session.user);
   };
 
@@ -65,6 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshUser = async () => {
     const profile = await authApi.getMe();
     setUser(profile);
+    await saveCachedUser(profile);
   };
 
   return (

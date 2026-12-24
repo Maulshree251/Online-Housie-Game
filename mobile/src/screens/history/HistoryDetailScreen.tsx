@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -10,7 +10,8 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { gameApi } from "../../api/gameApi";
 import { NumberBoard } from "../../components/NumberBoard";
 import { useAuth } from "../../context/AuthContext";
-import { colors } from "../../theme/colors";
+import { useTheme } from "../../context/ThemeContext";
+import { ThemeColors } from "../../theme/colors";
 import { GameHistoryDetail } from "../../types/api";
 import { formatPlayerDisplay, getCategoryLabel } from "../../utils/tambolaRules";
 
@@ -19,6 +20,9 @@ type Props = NativeStackScreenProps<any, "HistoryDetail">;
 export function HistoryDetailScreen({ route }: Props) {
   const { gameId } = route.params as { gameId: string };
   const { user } = useAuth();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [game, setGame] = useState<GameHistoryDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +45,7 @@ export function HistoryDetailScreen({ route }: Props) {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.gold} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -102,43 +106,44 @@ export function HistoryDetailScreen({ route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.bg },
-  center: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 20,
-  },
-  container: { padding: 16, gap: 14, paddingBottom: 32 },
-  errorText: { color: colors.danger, fontSize: 14 },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-  },
-  kicker: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1,
-    color: colors.gold,
-    marginBottom: 6,
-  },
-  title: { fontSize: 18, fontWeight: "800", color: colors.text },
-  meta: { fontSize: 13, color: colors.textSecondary, marginTop: 4 },
-  winnerList: { gap: 8, marginTop: 4 },
-  winnerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: 12,
-    padding: 12,
-  },
-  winnerCat: { color: colors.gold, fontSize: 13, fontWeight: "700" },
-  winnerTime: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
-  winnerName: { color: colors.text, fontSize: 15, fontWeight: "700" },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    flex: { flex: 1, backgroundColor: colors.bg },
+    center: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 20,
+    },
+    container: { padding: 16, gap: 14, paddingBottom: 32 },
+    errorText: { color: colors.danger, fontSize: 14 },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+    },
+    kicker: {
+      fontSize: 11,
+      fontWeight: "700",
+      letterSpacing: 1,
+      color: colors.lavender,
+      marginBottom: 6,
+    },
+    title: { fontSize: 18, fontWeight: "800", color: colors.text },
+    meta: { fontSize: 13, color: colors.textSecondary, marginTop: 4 },
+    winnerList: { gap: 8, marginTop: 4 },
+    winnerRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      backgroundColor: colors.surfaceElevated,
+      borderRadius: 12,
+      padding: 12,
+    },
+    winnerCat: { color: colors.electric, fontSize: 13, fontWeight: "700" },
+    winnerTime: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+    winnerName: { color: colors.text, fontSize: 15, fontWeight: "700" },
+  });

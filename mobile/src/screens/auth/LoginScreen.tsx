@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -12,12 +12,16 @@ import {
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAuth } from "../../context/AuthContext";
-import { colors } from "../../theme/colors";
+import { useTheme } from "../../context/ThemeContext";
+import { ThemeColors } from "../../theme/colors";
 
 type Props = NativeStackScreenProps<any, "Login">;
 
 export function LoginScreen({ navigation }: Props) {
   const { login } = useAuth();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +90,7 @@ export function LoginScreen({ navigation }: Props) {
             onPress={handleLogin}
           >
             {loading ? (
-              <ActivityIndicator color={colors.inkOnGold} />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text style={styles.primaryBtnText}>Sign In</Text>
             )}
@@ -114,96 +118,68 @@ export function LoginScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.bg },
-  container: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: 22,
-  },
-  brandBox: {
-    marginBottom: 24,
-  },
-  brandTag: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.2,
-    color: colors.gold,
-    marginBottom: 6,
-  },
-  title: {
-    fontSize: 34,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginTop: 6,
-    lineHeight: 20,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 18,
-  },
-  errorBox: {
-    backgroundColor: colors.dangerSoft,
-    color: colors.danger,
-    padding: 10,
-    borderRadius: 10,
-    fontSize: 13,
-    marginBottom: 12,
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.textSecondary,
-    marginBottom: 6,
-    marginTop: 10,
-  },
-  input: {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: colors.text,
-    fontSize: 15,
-  },
-  primaryBtn: {
-    backgroundColor: colors.gold,
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: "center",
-    marginTop: 20,
-  },
-  primaryBtnText: {
-    color: colors.inkOnGold,
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  linkBtn: {
-    alignItems: "center",
-    marginTop: 14,
-  },
-  linkText: {
-    color: colors.textSecondary,
-    fontSize: 13,
-  },
-  footerLink: {
-    marginTop: 22,
-    alignItems: "center",
-  },
-  footerText: {
-    color: colors.textSecondary,
-    fontSize: 14,
-  },
-  footerAccent: {
-    color: colors.gold,
-    fontWeight: "700",
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    flex: { flex: 1, backgroundColor: colors.bg },
+    container: { flexGrow: 1, justifyContent: "center", padding: 22 },
+    brandBox: { marginBottom: 24 },
+    brandTag: {
+      fontSize: 11,
+      fontWeight: "700",
+      letterSpacing: 1.2,
+      color: colors.electric,
+      marginBottom: 6,
+    },
+    title: { fontSize: 34, fontWeight: "800", color: colors.text },
+    subtitle: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginTop: 6,
+      lineHeight: 20,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 18,
+    },
+    errorBox: {
+      backgroundColor: colors.dangerSoft,
+      color: colors.danger,
+      padding: 10,
+      borderRadius: 10,
+      fontSize: 13,
+      marginBottom: 12,
+    },
+    label: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textSecondary,
+      marginBottom: 6,
+      marginTop: 10,
+    },
+    input: {
+      backgroundColor: colors.bg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      color: colors.text,
+      fontSize: 15,
+    },
+    primaryBtn: {
+      backgroundColor: colors.electric,
+      borderRadius: 12,
+      paddingVertical: 14,
+      alignItems: "center",
+      marginTop: 20,
+    },
+    primaryBtnText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
+    linkBtn: { alignItems: "center", marginTop: 14 },
+    linkText: { color: colors.textSecondary, fontSize: 13 },
+    footerLink: { marginTop: 22, alignItems: "center" },
+    footerText: { color: colors.textSecondary, fontSize: 14 },
+    footerAccent: { color: colors.electric, fontWeight: "700" },
+  });

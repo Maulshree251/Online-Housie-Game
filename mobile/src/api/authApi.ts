@@ -25,11 +25,19 @@ export const authApi = {
 
   getMe: () => apiRequest<UserProfile>("/api/users/me"),
 
-  updateMe: (input: { name?: string; email?: string }) =>
+  updateMe: (input: { name: string }) =>
     apiRequest<UserProfile>("/api/users/me", {
       method: "PATCH",
       body: input,
     }),
+
+  verifyPassword: async (email: string, password: string): Promise<void> => {
+    await apiRequest<AuthSession>("/api/auth/login", {
+      method: "POST",
+      body: { email, password },
+      auth: false,
+    });
+  },
 
   changePassword: (input: { currentPassword: string; newPassword: string }) =>
     apiRequest<{ message: string }>("/api/auth/change-password", {
