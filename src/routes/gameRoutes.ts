@@ -14,6 +14,7 @@ export function createGameRoutes(gameManager: GameManager,
     const gameController = new GameController(gameManager, gameRepository, realtimeService);
 
     router.get("/current", gameController.getCurrentGame);
+    router.get("/schedule", gameController.getSchedule);
 
     router.post(
         "/:gameId/join",

@@ -7,6 +7,7 @@ import { GameRepository } from "../repositories/gameRepository";
 import { UserRepository } from "../repositories/userRepository";
 import { RealtimeEvent } from "../realtime/realtimeEvents";
 import { RealtimeService } from "../realtime/realtimeService";
+import { gameSchedule } from "../config/gameSchedule";
 
 export class GameController {
     constructor(
@@ -69,6 +70,11 @@ export class GameController {
                     playerCount: game.playerTickets.length,
                     maxPlayers: game.config.maxPlayers,
                     minPlayers: game.config.minPlayers,
+                    schedule: {
+                        dayOfWeek: gameSchedule.dayOfWeek,
+                        hour: gameSchedule.hour,
+                        minute: gameSchedule.minute,
+                    },
                 },
             });
         } catch (error) {
@@ -80,6 +86,17 @@ export class GameController {
                 },
             });
         }
+    };
+
+    public getSchedule = (_req: Request, res: Response): void => {
+        res.status(200).json({
+            success: true,
+            data: {
+                dayOfWeek: gameSchedule.dayOfWeek,
+                hour: gameSchedule.hour,
+                minute: gameSchedule.minute,
+            },
+        });
     };
 
     public getGameById = async (

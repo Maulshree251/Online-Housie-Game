@@ -3,6 +3,8 @@ jest.mock("uuid", () => ({
     v4: jest.fn(() => "test-generated-uuid"),
 }));
 
+import { gameSchedule } from "../config/gameSchedule";
+
 const mockGame = {
     id: "test-game-id",
     status: "WAITING",
@@ -179,6 +181,23 @@ describe("Other Game API endpoints", () => {
         expect(res.status).toBe(200);
         expect(res.body.data.id).toBe("test-game-id");
         expect(res.body.data.status).toBe("WAITING");
+        expect(res.body.data.schedule).toEqual({
+            dayOfWeek: gameSchedule.dayOfWeek,
+            hour: gameSchedule.hour,
+            minute: gameSchedule.minute,
+        });
+    });
+
+    it("returns the current game schedule", async () => {
+        const res = await request(app).get("/api/games/schedule");
+
+        expect(res.status).toBe(200);
+        expect(res.body.success).toBe(true);
+        expect(res.body.data).toEqual({
+            dayOfWeek: gameSchedule.dayOfWeek,
+            hour: gameSchedule.hour,
+            minute: gameSchedule.minute,
+        });
     });
 
 
