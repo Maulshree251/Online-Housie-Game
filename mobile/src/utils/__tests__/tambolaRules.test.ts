@@ -1,7 +1,8 @@
 import {
   canClaimCategory,
   formatPlayerDisplay,
-  getNextSaturdaySlot,
+  formatScheduleLabel,
+  getNextScheduledSlot,
   getQualifyingNumbers,
 } from "../tambolaRules";
 import type { Ticket, Winner } from "../../types/api";
@@ -83,8 +84,25 @@ check(
 
 const satLive = new Date(2026, 11, 19, 22, 30, 0); // Saturday 10:30 PM
 check(
-  getNextSaturdaySlot(satLive).isLiveSlotWindow === true,
+  getNextScheduledSlot(satLive, { dayOfWeek: 6, hour: 22, minute: 0 })
+    .isLiveSlotWindow === true,
   "Saturday 10:30 PM should be in live slot window"
+);
+
+const thuBefore = new Date(2026, 11, 24, 14, 0, 0); // Thursday 2:00 PM
+const thuSlot = getNextScheduledSlot(thuBefore, {
+  dayOfWeek: 4,
+  hour: 15,
+  minute: 5,
+});
+check(
+  thuSlot.isLiveSlotWindow === false && thuSlot.countdownText === "1h 5m",
+  "Thursday 2:00 PM should count down 1h 5m to Thursday 3:05 PM"
+);
+check(
+  formatScheduleLabel({ dayOfWeek: 4, hour: 15, minute: 5 }) ===
+    "Thursday 3:05 PM",
+  "Should format Thursday 3:05 PM"
 );
 
 console.log("All tambolaRules assertions passed.");

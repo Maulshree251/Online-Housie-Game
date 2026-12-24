@@ -143,23 +143,47 @@ export function getQualifyingNumbers(
   return rows.flat();
 }
 
-export function getNextSaturdaySlot(
+const DAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+export interface ScheduleSlotInput {
+  dayOfWeek: number;
+  hour: number;
+  minute: number;
+}
+
+export function formatScheduleLabel(schedule: ScheduleSlotInput): string {
+  const dayName = DAY_NAMES[((schedule.dayOfWeek % 7) + 7) % 7];
+  const period = schedule.hour >= 12 ? "PM" : "AM";
+  const hour12 = schedule.hour % 12 || 12;
+  const mins = String(schedule.minute).padStart(2, "0");
+  return `${dayName} ${hour12}:${mins} ${period}`;
+}
+
+export function getNextScheduledSlot(
   now: Date = new Date(),
-  hour: number = 22,
-  minute: number = 0
+  schedule: ScheduleSlotInput = { dayOfWeek: 6, hour: 22, minute: 0 }
 ): { targetDate: Date; countdownText: string; isLiveSlotWindow: boolean } {
   const target = new Date(now);
   const day = now.getDay();
-  const daysUntilSat = (6 - day + 7) % 7;
-  target.setDate(now.getDate() + daysUntilSat);
-  target.setHours(hour, minute, 0, 0);
+  const targetDay = ((schedule.dayOfWeek % 7) + 7) % 7;
+  const daysUntil = (targetDay - day + 7) % 7;
+  target.setDate(now.getDate() + daysUntil);
+  target.setHours(schedule.hour, schedule.minute, 0, 0);
 
   if (target.getTime() <= now.getTime()) {
     const elapsedMinutes = (now.getTime() - target.getTime()) / 60000;
     if (elapsedMinutes <= 120) {
       return {
         targetDate: target,
-        countdownText: "Saturday 10:00 PM slot is open",
+        countdownText: `${formatScheduleLabel(schedule)} slot is open`,
         isLiveSlotWindow: true,
       };
     }

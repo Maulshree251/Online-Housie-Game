@@ -35,6 +35,12 @@ export interface AuthSession {
   user: UserProfile;
 }
 
+export interface GameSchedule {
+  dayOfWeek: number;
+  hour: number;
+  minute: number;
+}
+
 export interface CurrentGame {
   id: string;
   status: GameStatus;
@@ -43,6 +49,7 @@ export interface CurrentGame {
   playerCount: number;
   maxPlayers: number;
   minPlayers: number;
+  schedule?: GameSchedule;
 }
 
 export interface GameDetails extends CurrentGame {

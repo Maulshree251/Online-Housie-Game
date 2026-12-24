@@ -81,7 +81,7 @@ export function HistoryScreen({ navigation }: Props) {
           <Ionicons name="book-outline" size={30} color={colors.primary} />
           <Text style={styles.emptyTitle}>No Completed Games Yet</Text>
           <Text style={styles.emptySub}>
-            Once a Saturday game finishes with Full House, all winners appear
+            Once a scheduled game finishes with Full House, all winners appear
             here.
           </Text>
         </View>

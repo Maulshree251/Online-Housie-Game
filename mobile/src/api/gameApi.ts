@@ -5,6 +5,7 @@ import {
   GameHistoryDetail,
   GameHistorySummary,
   GamePlayer,
+  GameSchedule,
   MyTicketData,
   Ticket,
   Winner,
@@ -13,6 +14,9 @@ import {
 } from "../types/api";
 
 export const gameApi = {
+  getSchedule: () =>
+    apiRequest<GameSchedule>("/api/games/schedule", { auth: false }),
+
   getCurrentGame: () =>
     apiRequest<CurrentGame>("/api/games/current", { auth: false }),
 

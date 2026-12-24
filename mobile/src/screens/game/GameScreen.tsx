@@ -26,14 +26,16 @@ import {
   CurrentGame,
   GameDetails,
   GamePlayer,
+  GameSchedule,
   Ticket,
   Winner,
   WinnerType,
 } from "../../types/api";
 import {
   formatPlayerDisplay,
+  formatScheduleLabel,
   getCategoryLabel,
-  getNextSaturdaySlot,
+  getNextScheduledSlot,
 } from "../../utils/tambolaRules";
 
 export function GameScreen() {
@@ -46,6 +48,7 @@ export function GameScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const [currentGame, setCurrentGame] = useState<CurrentGame | null>(null);
+  const [schedule, setSchedule] = useState<GameSchedule | null>(null);
   const [details, setDetails] = useState<GameDetails | null>(null);
   const [players, setPlayers] = useState<GamePlayer[]>([]);
   const [winners, setWinners] = useState<Winner[]>([]);
@@ -68,6 +71,11 @@ export function GameScreen() {
     try {
       const game = await gameApi.getCurrentGame();
       setCurrentGame(game);
+      if (game.schedule) {
+        setSchedule(game.schedule);
+      } else {
+        gameApi.getSchedule().then(setSchedule).catch(() => {});
+      }
 
       const [gameDetail, playersRes, winnersRes] = await Promise.all([
         gameApi.getGameById(game.id),
@@ -88,6 +96,7 @@ export function GameScreen() {
         setMarkedNumbers([]);
       }
     } catch (err) {
+      gameApi.getSchedule().then(setSchedule).catch(() => {});
       setError(
         err instanceof Error ? err.message : "Unable to load current game."
       );
@@ -314,7 +323,7 @@ export function GameScreen() {
     );
   }
 
-  const slot = getNextSaturdaySlot();
+  const slot = schedule ? getNextScheduledSlot(new Date(), schedule) : null;
   const isParticipant = Boolean(ticket);
   const isActive = currentGame?.status === "ACTIVE";
   const isWaiting = currentGame?.status === "WAITING";
@@ -379,7 +388,9 @@ export function GameScreen() {
             ? latestNumber !== null
               ? `Number Called: ${latestNumber}`
               : "Game is Live!"
-            : "Saturday 10:00 PM Family Tambola"}
+            : schedule
+              ? `${formatScheduleLabel(schedule)} Family Tambola`
+              : "Weekly Family Tambola"}
         </Text>
 
         <Text style={styles.heroSub}>
@@ -387,7 +398,7 @@ export function GameScreen() {
             ? `${announcedNumbers.length} of 90 called · ${
                 currentGame?.playerCount ?? 0
               } players`
-            : `Next game in ${slot.countdownText} · ${
+            : `${slot ? `Next game in ${slot.countdownText} · ` : ""}${
                 currentGame?.playerCount ?? 0
               }/${currentGame?.maxPlayers ?? 20} joined`}
         </Text>

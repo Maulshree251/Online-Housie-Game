@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,7 +13,10 @@ import {
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
+import { gameApi } from "../../api/gameApi";
 import { ThemeColors } from "../../theme/colors";
+import { GameSchedule } from "../../types/api";
+import { formatScheduleLabel } from "../../utils/tambolaRules";
 
 type Props = NativeStackScreenProps<any, "Login">;
 
@@ -26,6 +29,20 @@ export function LoginScreen({ navigation }: Props) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [schedule, setSchedule] = useState<GameSchedule | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    gameApi
+      .getSchedule()
+      .then((data) => {
+        if (active) setSchedule(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleLogin = async () => {
     setError(null);
@@ -53,7 +70,11 @@ export function LoginScreen({ navigation }: Props) {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.brandBox}>
-          <Text style={styles.brandTag}>SATURDAY 10 PM FAMILY GAME</Text>
+          <Text style={styles.brandTag}>
+            {schedule
+              ? `${formatScheduleLabel(schedule).toUpperCase()} FAMILY GAME`
+              : "WEEKLY FAMILY GAME"}
+          </Text>
           <Text style={styles.title}>TambolaNight</Text>
           <Text style={styles.subtitle}>
             Sign in to grab your ticket, play live, and celebrate winners.
