@@ -8,14 +8,20 @@ import {
   saveCachedUser,
   saveTokens,
 } from "../storage/tokenStorage";
-import { UserProfile } from "../types/api";
+import { RegisterResult, UserProfile } from "../types/api";
 
 interface AuthContextValue {
   user: UserProfile | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  googleLogin: (idToken: string) => Promise<void>;
+  register: (
+    name: string,
+    email: string,
+    password: string
+  ) => Promise<RegisterResult>;
   logout: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
@@ -62,8 +68,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => setOnUnauthorizedHandler(null);
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const session = await authApi.login({ email, password });
+  const saveSession = async (session: {
+    accessToken: string;
+    refreshToken: string;
+    user: UserProfile;
+  }) => {
     await Promise.all([
       saveTokens(session.accessToken, session.refreshToken),
       saveCachedUser(session.user),
@@ -71,9 +80,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(session.user);
   };
 
+  const login = async (email: string, password: string) => {
+    const session = await authApi.login({ email, password });
+    await saveSession(session);
+  };
+
+  const googleLogin = async (idToken: string) => {
+    const session = await authApi.googleLogin(idToken);
+    await saveSession(session);
+  };
+
   const register = async (name: string, email: string, password: string) => {
-    await authApi.register({ name, email, password });
-    await login(email, password);
+    return authApi.register({ name, email, password });
   };
 
   const logout = async () => {
@@ -81,6 +99,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (refreshToken) {
       await authApi.logout(refreshToken).catch(() => undefined);
     }
+    await clearTokens();
+    setUser(null);
+  };
+
+  const deleteAccount = async () => {
+    await authApi.deleteAccount();
     await clearTokens();
     setUser(null);
   };
@@ -93,7 +117,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, login, register, logout, refreshUser }}
+      value={{
+        user,
+        isLoading,
+        login,
+        googleLogin,
+        register,
+        logout,
+        deleteAccount,
+        refreshUser,
+      }}
     >
       {children}
     </AuthContext.Provider>

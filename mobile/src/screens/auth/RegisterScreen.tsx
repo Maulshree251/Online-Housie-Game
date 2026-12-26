@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { GoogleSignInButton } from "../../components/GoogleSignInButton";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { ThemeColors } from "../../theme/colors";
@@ -36,7 +37,14 @@ export function RegisterScreen({ navigation }: Props) {
     }
     setLoading(true);
     try {
-      await register(name.trim(), email.trim(), password);
+      const result = await register(name.trim(), email.trim(), password);
+      navigation.navigate("VerifyEmail", {
+        email: email.trim().toLowerCase(),
+        verificationSent: result.verificationSent,
+        ...(result.devVerificationCode
+          ? { devCode: result.devVerificationCode }
+          : {}),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");
     } finally {
@@ -102,6 +110,18 @@ export function RegisterScreen({ navigation }: Props) {
               <Text style={styles.primaryBtnText}>Create Account</Text>
             )}
           </Pressable>
+
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <GoogleSignInButton
+            label="Sign up with Google"
+            disabled={loading}
+            onError={(message) => setError(message)}
+          />
         </View>
 
         <Pressable
@@ -170,6 +190,22 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 20,
     },
     primaryBtnText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
+    dividerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      marginTop: 18,
+    },
+    dividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: colors.border,
+    },
+    dividerText: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "700",
+    },
     footerLink: { marginTop: 22, alignItems: "center" },
     footerText: { color: colors.textSecondary, fontSize: 14 },
     footerAccent: { color: colors.electric, fontWeight: "700" },

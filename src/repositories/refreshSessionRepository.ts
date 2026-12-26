@@ -98,4 +98,13 @@ export class RefreshSessionRepository {
       }
     );
   }
+
+  public async deleteAllForUser(
+    userId: string
+  ): Promise<void> {
+
+    await RefreshSessionModel.deleteMany({
+      userId,
+    });
+  }
 }

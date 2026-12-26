@@ -5,6 +5,7 @@ import { AuthService } from "../auth/authService";
 import { AuthController } from "../controllers/authController";
 import { RefreshSessionRepository } from "../repositories/refreshSessionRepository";
 import { PasswordResetTokenRepository } from "../repositories/passwordResetTokenRepository";
+import { EmailVerificationTokenRepository } from "../repositories/emailVerificationTokenRepository";
 
 const router = Router();
 
@@ -12,9 +13,16 @@ const userRepository = new UserRepository();
 const refreshSessionRepository = new RefreshSessionRepository();
 const passwordResetTokenRepository =
     new PasswordResetTokenRepository();
+const emailVerificationTokenRepository =
+    new EmailVerificationTokenRepository();
 
 const authService =
-    new AuthService(userRepository, refreshSessionRepository, passwordResetTokenRepository);
+    new AuthService(
+        userRepository,
+        refreshSessionRepository,
+        passwordResetTokenRepository,
+        emailVerificationTokenRepository
+    );
 
 const authController =
     new AuthController(authService);
@@ -25,6 +33,15 @@ router.post(
 );
 
 router.post("/login", authController.login);
+router.post("/google", authController.googleLogin);
+router.post(
+    "/verify-email",
+    authController.verifyEmail
+);
+router.post(
+    "/resend-verification",
+    authController.resendVerificationEmail
+);
 router.post(
     "/refresh",
     authController.refresh

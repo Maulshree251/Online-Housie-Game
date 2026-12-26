@@ -6,7 +6,7 @@ import { GameManager } from "./game/gameManager";
 import { GameRepository } from "./repositories/gameRepository";
 import { createGameRoutes } from "./routes/gameRoutes";
 import authRoutes from "./routes/authRoutes";
-import userRoutes from "./routes/userRoutes";
+import { createUserRoutes } from "./routes/userRoutes";
 import { RealtimeService } from "./realtime/realtimeService";
 import { setupSocketHandlers } from "./socket/setupSocketHandlers";
 
@@ -39,7 +39,10 @@ const io = new Server(httpServer, {
     app.use(express.json());
 
     app.use("/api/auth", authRoutes);
-    app.use("/api/users", userRoutes);
+    app.use(
+        "/api/users",
+        createUserRoutes(gameManager, realtimeService)
+    );
 
     app.use(
         "/api/games",

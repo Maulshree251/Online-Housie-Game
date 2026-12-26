@@ -1,9 +1,15 @@
 import { apiRequest } from "./client";
-import { AuthSession, UserProfile } from "../types/api";
+import {
+  AuthSession,
+  RegisterResult,
+  ResendVerificationResult,
+  UserProfile,
+  VerifyEmailResult,
+} from "../types/api";
 
 export const authApi = {
   register: (input: { name: string; email: string; password: string }) =>
-    apiRequest<UserProfile>("/api/auth/register", {
+    apiRequest<RegisterResult>("/api/auth/register", {
       method: "POST",
       body: input,
       auth: false,
@@ -13,6 +19,27 @@ export const authApi = {
     apiRequest<AuthSession>("/api/auth/login", {
       method: "POST",
       body: input,
+      auth: false,
+    }),
+
+  googleLogin: (idToken: string) =>
+    apiRequest<AuthSession>("/api/auth/google", {
+      method: "POST",
+      body: { idToken },
+      auth: false,
+    }),
+
+  verifyEmail: (input: { email: string; code: string }) =>
+    apiRequest<VerifyEmailResult>("/api/auth/verify-email", {
+      method: "POST",
+      body: input,
+      auth: false,
+    }),
+
+  resendVerification: (email: string) =>
+    apiRequest<ResendVerificationResult>("/api/auth/resend-verification", {
+      method: "POST",
+      body: { email },
       auth: false,
     }),
 
@@ -29,6 +56,11 @@ export const authApi = {
     apiRequest<UserProfile>("/api/users/me", {
       method: "PATCH",
       body: input,
+    }),
+
+  deleteAccount: () =>
+    apiRequest<{ message: string }>("/api/users/me", {
+      method: "DELETE",
     }),
 
   verifyPassword: async (email: string, password: string): Promise<void> => {

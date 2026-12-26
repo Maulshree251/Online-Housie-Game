@@ -13,6 +13,7 @@ import { useTheme } from "../context/ThemeContext";
 import { ForgotPasswordScreen } from "../screens/auth/ForgotPasswordScreen";
 import { LoginScreen } from "../screens/auth/LoginScreen";
 import { RegisterScreen } from "../screens/auth/RegisterScreen";
+import { VerifyEmailScreen } from "../screens/auth/VerifyEmailScreen";
 import { GameScreen } from "../screens/game/GameScreen";
 import { HistoryDetailScreen } from "../screens/history/HistoryDetailScreen";
 import { HistoryScreen } from "../screens/history/HistoryScreen";
@@ -174,13 +175,30 @@ export function RootNavigator() {
         >
           <AuthStack.Screen
             name="Login"
-            component={LoginScreen}
             options={{ headerShown: false }}
-          />
+          >
+            {(props) => {
+              const params = (props.route.params ?? {}) as {
+                email?: string;
+                verified?: boolean;
+              };
+              return (
+                <LoginScreen
+                  {...props}
+                  key={`${params.email ?? ""}:${params.verified ? "1" : "0"}`}
+                />
+              );
+            }}
+          </AuthStack.Screen>
           <AuthStack.Screen
             name="Register"
             component={RegisterScreen}
             options={{ title: "Create Account" }}
+          />
+          <AuthStack.Screen
+            name="VerifyEmail"
+            component={VerifyEmailScreen}
+            options={{ title: "Verify Email" }}
           />
           <AuthStack.Screen
             name="ForgotPassword"

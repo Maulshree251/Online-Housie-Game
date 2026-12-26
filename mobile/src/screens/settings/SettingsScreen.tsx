@@ -1,5 +1,13 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
@@ -15,12 +23,13 @@ import { ThemeColors } from "../../theme/colors";
 type Props = NativeStackScreenProps<any, "SettingsMain">;
 
 export function SettingsScreen({ navigation }: Props) {
-  const { user, logout } = useAuth();
+  const { user, logout, deleteAccount } = useAuth();
   const { mode, colors, setMode } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [isHost, setIsHost] = useState(false);
   const [slotHours, setSlotHours] = useState<1 | 2>(1);
+  const [deleting, setDeleting] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -41,12 +50,41 @@ export function SettingsScreen({ navigation }: Props) {
       return () => {
         active = false;
       };
-    }, [user?.id])
+    }, [user])
   );
 
   const handleSlotChange = async (hours: 1 | 2) => {
     setSlotHours(hours);
     await setPreferredSlotHours(hours);
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeleting(true);
+    try {
+      await deleteAccount();
+    } catch (err) {
+      Alert.alert(
+        "Delete Failed",
+        err instanceof Error ? err.message : "Could not delete account."
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const confirmDeleteAccount = () => {
+    Alert.alert(
+      "Delete Account?",
+      "This permanently deletes your account, active sessions, and verification data. Completed game history will be anonymized. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete Account",
+          style: "destructive",
+          onPress: () => void handleDeleteAccount(),
+        },
+      ]
+    );
   };
 
   return (
@@ -111,23 +149,66 @@ export function SettingsScreen({ navigation }: Props) {
       ) : null}
 
       <View style={styles.card}>
-        <Text style={styles.kicker}>SECURITY</Text>
-        <Pressable
-          style={styles.navRow}
-          onPress={() => navigation.navigate("VerifyPassword")}
-        >
-          <Text style={styles.navRowText}>Change Password</Text>
-          <Ionicons
-            name="chevron-forward"
-            size={18}
-            color={colors.textSecondary}
-          />
-        </Pressable>
+        <Text style={styles.kicker}>ACCOUNT</Text>
+        <Text style={styles.accountEmail}>{user?.email}</Text>
+        <Text style={styles.accountMeta}>
+          {user?.emailVerified === false
+            ? "Email not verified"
+            : "Email verified"}
+          {user?.googleLinked ? " · Google linked" : " · Email/password"}
+        </Text>
       </View>
 
-      <Pressable style={styles.logoutBtn} onPress={() => void logout()}>
+      <View style={styles.card}>
+        <Text style={styles.kicker}>SECURITY</Text>
+        {user?.hasPassword === false ? (
+          <Text style={styles.securityNote}>
+            This account uses Google Sign-In. Password change is not available.
+          </Text>
+        ) : (
+          <Pressable
+            style={styles.navRow}
+            onPress={() => navigation.navigate("VerifyPassword")}
+          >
+            <Text style={styles.navRowText}>Change Password</Text>
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={colors.textSecondary}
+            />
+          </Pressable>
+        )}
+      </View>
+
+      <Pressable
+        style={styles.logoutBtn}
+        disabled={deleting}
+        onPress={() => void logout()}
+      >
         <Text style={styles.logoutText}>Sign Out</Text>
       </Pressable>
+
+      <View style={[styles.card, styles.dangerCard]}>
+        <Text style={styles.dangerKicker}>DANGER ZONE</Text>
+        <Text style={styles.title}>Delete Account</Text>
+        <Text style={styles.dangerDescription}>
+          Permanently remove your account and sign out of every device.
+        </Text>
+        <Pressable
+          style={styles.deleteBtn}
+          disabled={deleting}
+          onPress={confirmDeleteAccount}
+        >
+          {deleting ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <>
+              <Ionicons name="trash-outline" size={17} color="#FFFFFF" />
+              <Text style={styles.deleteBtnText}>Delete Account</Text>
+            </>
+          )}
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }
@@ -151,6 +232,21 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: 6,
     },
     title: { fontSize: 17, fontWeight: "800", color: colors.text },
+    accountEmail: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    accountMeta: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 4,
+    },
+    securityNote: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 19,
+    },
     optionRow: { flexDirection: "row", gap: 10, marginTop: 12 },
     optionBtn: {
       flex: 1,
@@ -189,10 +285,40 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 14,
     },
     logoutBtn: {
-      backgroundColor: colors.dangerSoft,
+      backgroundColor: colors.surfaceElevated,
       borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
       paddingVertical: 14,
       alignItems: "center",
     },
-    logoutText: { color: colors.danger, fontWeight: "800", fontSize: 14 },
+    logoutText: { color: colors.text, fontWeight: "800", fontSize: 14 },
+    dangerCard: {
+      borderColor: colors.danger,
+      backgroundColor: colors.dangerSoft,
+    },
+    dangerKicker: {
+      fontSize: 11,
+      fontWeight: "700",
+      letterSpacing: 1,
+      color: colors.danger,
+      marginBottom: 6,
+    },
+    dangerDescription: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 6,
+      lineHeight: 19,
+    },
+    deleteBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: colors.danger,
+      borderRadius: 12,
+      paddingVertical: 13,
+      marginTop: 14,
+    },
+    deleteBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14 },
   });

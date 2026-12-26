@@ -102,4 +102,50 @@ export class UserController {
             });
         }
     };
+
+    public deleteMe = async (
+        req: AuthenticatedRequest,
+        res: Response
+    ): Promise<void> => {
+
+        try {
+
+            const userId = req.userId;
+
+            if (!userId) {
+                res.status(401).json({
+                    success: false,
+                    error: {
+                        code: "UNAUTHENTICATED",
+                        message:
+                            "Authentication required.",
+                    },
+                });
+
+                return;
+            }
+
+            await this.userService.deleteAccount(userId);
+
+            res.status(200).json({
+                success: true,
+                data: {
+                    message: "Account deleted successfully.",
+                },
+            });
+
+        } catch (error) {
+
+            res.status(400).json({
+                success: false,
+                error: {
+                    code: "ACCOUNT_DELETION_FAILED",
+                    message:
+                        error instanceof Error
+                            ? error.message
+                            : "Unable to delete account.",
+                },
+            });
+        }
+    };
 }

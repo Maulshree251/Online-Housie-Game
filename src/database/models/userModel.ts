@@ -4,7 +4,10 @@ export interface UserDocument extends Document {
     id: string;
     name: string;
     email: string;
-    passwordHash: string;
+    passwordHash: string | null;
+    emailVerified: boolean;
+    authProvider: "local" | "google";
+    googleId: string | null;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -33,7 +36,26 @@ const userSchema = new Schema<UserDocument>(
 
         passwordHash: {
             type: String,
-            required: true,
+            default: null,
+        },
+
+        emailVerified: {
+            type: Boolean,
+            // Legacy accounts created before email verification
+            // existed are treated as verified.
+            default: true,
+        },
+
+        authProvider: {
+            type: String,
+            enum: ["local", "google"],
+            default: "local",
+        },
+
+        googleId: {
+            type: String,
+            default: null,
+            index: true,
         },
     },
     {

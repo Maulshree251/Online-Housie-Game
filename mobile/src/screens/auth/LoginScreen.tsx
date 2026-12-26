@@ -11,6 +11,8 @@ import {
   View,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { ApiError } from "../../api/client";
+import { GoogleSignInButton } from "../../components/GoogleSignInButton";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { gameApi } from "../../api/gameApi";
@@ -20,14 +22,21 @@ import { formatScheduleLabel } from "../../utils/tambolaRules";
 
 type Props = NativeStackScreenProps<any, "Login">;
 
-export function LoginScreen({ navigation }: Props) {
+export function LoginScreen({ navigation, route }: Props) {
   const { login } = useAuth();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const routeParams = (route.params ?? {}) as {
+    email?: string;
+    verified?: boolean;
+  };
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(routeParams.email ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(
+    routeParams.verified ? "Email verified! Sign in to continue." : null
+  );
   const [loading, setLoading] = useState(false);
   const [schedule, setSchedule] = useState<GameSchedule | null>(null);
 
@@ -46,6 +55,7 @@ export function LoginScreen({ navigation }: Props) {
 
   const handleLogin = async () => {
     setError(null);
+    setInfo(null);
     if (!email.trim() || !password) {
       setError("Please enter both email and password.");
       return;
@@ -54,6 +64,12 @@ export function LoginScreen({ navigation }: Props) {
     try {
       await login(email.trim(), password);
     } catch (err) {
+      if (err instanceof ApiError && err.code === "EMAIL_NOT_VERIFIED") {
+        navigation.navigate("VerifyEmail", {
+          email: email.trim().toLowerCase(),
+        });
+        return;
+      }
       setError(err instanceof Error ? err.message : "Login failed.");
     } finally {
       setLoading(false);
@@ -82,6 +98,7 @@ export function LoginScreen({ navigation }: Props) {
         </View>
 
         <View style={styles.card}>
+          {info ? <Text style={styles.infoBox}>{info}</Text> : null}
           {error ? <Text style={styles.errorBox}>{error}</Text> : null}
 
           <Text style={styles.label}>Email</Text>
@@ -116,6 +133,20 @@ export function LoginScreen({ navigation }: Props) {
               <Text style={styles.primaryBtnText}>Sign In</Text>
             )}
           </Pressable>
+
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <GoogleSignInButton
+            disabled={loading}
+            onError={(message) => {
+              setInfo(null);
+              setError(message);
+            }}
+          />
 
           <Pressable
             style={styles.linkBtn}
@@ -173,6 +204,14 @@ const createStyles = (colors: ThemeColors) =>
       fontSize: 13,
       marginBottom: 12,
     },
+    infoBox: {
+      backgroundColor: colors.emeraldSoft,
+      color: colors.emerald,
+      padding: 10,
+      borderRadius: 10,
+      fontSize: 13,
+      marginBottom: 12,
+    },
     label: {
       fontSize: 12,
       fontWeight: "600",
@@ -198,6 +237,22 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 20,
     },
     primaryBtnText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
+    dividerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      marginTop: 18,
+    },
+    dividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: colors.border,
+    },
+    dividerText: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: "700",
+    },
     linkBtn: { alignItems: "center", marginTop: 14 },
     linkText: { color: colors.textSecondary, fontSize: 13 },
     footerLink: { marginTop: 22, alignItems: "center" },

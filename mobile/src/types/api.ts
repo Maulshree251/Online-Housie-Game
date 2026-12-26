@@ -25,8 +25,29 @@ export interface UserProfile {
   id: string;
   name: string;
   email: string;
+  emailVerified?: boolean;
+  authProvider?: "local" | "google";
+  hasPassword?: boolean;
+  googleLinked?: boolean;
   createdAt: string;
   updatedAt?: string;
+}
+
+export interface RegisterResult extends UserProfile {
+  verificationRequired: boolean;
+  verificationSent: boolean;
+  devVerificationCode?: string;
+}
+
+export interface VerifyEmailResult {
+  message: string;
+}
+
+export interface ResendVerificationResult {
+  message: string;
+  verificationSent: boolean;
+  expiresAt: string;
+  devVerificationCode?: string;
 }
 
 export interface AuthSession {

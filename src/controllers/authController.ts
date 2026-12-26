@@ -1,5 +1,8 @@
 import { Request, Response } from "express";
-import { AuthService } from "../auth/authService"; import { AuthenticatedRequest } from "../middleware/authMiddleware";
+import { AuthService } from "../auth/authService";
+import { AuthError } from "../auth/authErrors";
+import { toPublicUser } from "../auth/userPresenter";
+import { AuthenticatedRequest } from "../middleware/authMiddleware";
 
 export class AuthController {
 
@@ -17,7 +20,7 @@ export class AuthController {
         try {
             const { name, email, password } = req.body;
 
-            const user =
+            const result =
                 await this.authService.register({
                     name,
                     email,
@@ -27,10 +30,15 @@ export class AuthController {
             res.status(201).json({
                 success: true,
                 data: {
-                    id: user.id,
-                    name: user.name,
-                    email: user.email,
-                    createdAt: user.createdAt,
+                    ...toPublicUser(result.user),
+                    verificationRequired: true,
+                    verificationSent: result.emailSent,
+                    ...(result.devVerificationCode
+                        ? {
+                            devVerificationCode:
+                                result.devVerificationCode,
+                        }
+                        : {}),
                 },
             });
 
@@ -62,14 +70,128 @@ export class AuthController {
                 data: result,
             });
         } catch (error) {
-            res.status(401).json({
+            const statusCode =
+                error instanceof AuthError
+                    ? error.statusCode
+                    : 401;
+            const code =
+                error instanceof AuthError
+                    ? error.code
+                    : "INVALID_CREDENTIALS";
+
+            res.status(statusCode).json({
                 success: false,
                 error: {
-                    code: "INVALID_CREDENTIALS",
+                    code,
                     message:
                         error instanceof Error
                             ? error.message
                             : "Invalid email or password.",
+                },
+            });
+        }
+    };
+    public googleLogin = async (
+        req: Request,
+        res: Response
+    ): Promise<void> => {
+        try {
+            const { idToken } = req.body;
+
+            const result =
+                await this.authService.googleLogin(idToken);
+
+            res.status(200).json({
+                success: true,
+                data: result,
+            });
+        } catch (error) {
+            const statusCode =
+                error instanceof AuthError
+                    ? error.statusCode
+                    : 401;
+
+            res.status(statusCode).json({
+                success: false,
+                error: {
+                    code:
+                        error instanceof AuthError
+                            ? error.code
+                            : "GOOGLE_AUTH_FAILED",
+                    message:
+                        error instanceof Error
+                            ? error.message
+                            : "Google sign-in failed.",
+                },
+            });
+        }
+    };
+    public verifyEmail = async (
+        req: Request,
+        res: Response
+    ): Promise<void> => {
+        try {
+            const { email, code } = req.body;
+
+            const result =
+                await this.authService.verifyEmail(email, code);
+
+            res.status(200).json({
+                success: true,
+                data: result,
+            });
+        } catch (error) {
+            const statusCode =
+                error instanceof AuthError
+                    ? error.statusCode
+                    : 400;
+
+            res.status(statusCode).json({
+                success: false,
+                error: {
+                    code:
+                        error instanceof AuthError
+                            ? error.code
+                            : "EMAIL_VERIFICATION_FAILED",
+                    message:
+                        error instanceof Error
+                            ? error.message
+                            : "Unable to verify email.",
+                },
+            });
+        }
+    };
+    public resendVerificationEmail = async (
+        req: Request,
+        res: Response
+    ): Promise<void> => {
+        try {
+            const { email } = req.body;
+
+            const result =
+                await this.authService.resendVerificationEmail(email);
+
+            res.status(200).json({
+                success: true,
+                data: result,
+            });
+        } catch (error) {
+            const statusCode =
+                error instanceof AuthError
+                    ? error.statusCode
+                    : 400;
+
+            res.status(statusCode).json({
+                success: false,
+                error: {
+                    code:
+                        error instanceof AuthError
+                            ? error.code
+                            : "RESEND_VERIFICATION_FAILED",
+                    message:
+                        error instanceof Error
+                            ? error.message
+                            : "Unable to resend verification code.",
                 },
             });
         }

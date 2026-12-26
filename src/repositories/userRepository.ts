@@ -7,7 +7,13 @@ function databaseToUser(document: any): User {
         id: document.id,
         name: document.name,
         email: document.email,
-        passwordHash: document.passwordHash,
+        passwordHash: document.passwordHash ?? null,
+        emailVerified: document.emailVerified !== false,
+        authProvider:
+            document.authProvider === "google"
+                ? "google"
+                : "local",
+        googleId: document.googleId ?? null,
         createdAt: new Date(document.createdAt),
         updatedAt: new Date(document.updatedAt),
     };
@@ -21,6 +27,9 @@ export class UserRepository {
             name: user.name,
             email: user.email,
             passwordHash: user.passwordHash,
+            emailVerified: user.emailVerified,
+            authProvider: user.authProvider,
+            googleId: user.googleId,
             createdAt: user.createdAt,
             updatedAt: user.updatedAt,
         });
@@ -49,6 +58,21 @@ export class UserRepository {
 
         const document = await UserModel
             .findOne({ id: userId })
+            .lean();
+
+        if (!document) {
+            return null;
+        }
+
+        return databaseToUser(document);
+    }
+
+    public async findByGoogleId(
+        googleId: string
+    ): Promise<User | null> {
+
+        const document = await UserModel
+            .findOne({ googleId })
             .lean();
 
         if (!document) {
@@ -100,6 +124,50 @@ export class UserRepository {
         );
     }
 
+    public async markEmailVerified(
+        userId: string
+    ): Promise<void> {
+
+        await UserModel.updateOne(
+            { id: userId },
+            {
+                $set: {
+                    emailVerified: true,
+                    updatedAt: new Date(),
+                },
+            }
+        );
+    }
+
+    public async linkGoogleAccount(
+        userId: string,
+        googleId: string,
+        emailVerified: boolean
+    ): Promise<User | null> {
+
+        const document = await UserModel.findOneAndUpdate(
+            { id: userId },
+            {
+                $set: {
+                    googleId,
+                    ...(emailVerified
+                        ? { emailVerified: true }
+                        : {}),
+                    updatedAt: new Date(),
+                },
+            },
+            {
+                returnDocument: "after",
+            }
+        ).lean();
+
+        if (!document) {
+            return null;
+        }
+
+        return databaseToUser(document);
+    }
+
     public async updateProfile(
         userId: string,
         updates: {
@@ -113,18 +181,32 @@ export class UserRepository {
             {
                 $set: {
                     ...updates,
+                    ...(updates.email !== undefined
+                        ? { emailVerified: false }
+                        : {}),
                     updatedAt: new Date(),
                 },
             },
             {
-                new: true,
+                returnDocument: "after",
             }
-        );
+        ).lean();
 
         if (!document) {
             return null;
         }
 
         return databaseToUser(document);
+    }
+
+    public async deleteById(
+        userId: string
+    ): Promise<boolean> {
+
+        const result = await UserModel.deleteOne({
+            id: userId,
+        });
+
+        return result.deletedCount > 0;
     }
 }

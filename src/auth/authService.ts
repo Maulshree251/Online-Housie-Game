@@ -1,16 +1,29 @@
 import crypto from "crypto";
 import { RefreshSessionRepository } from "../repositories/refreshSessionRepository";
-import { verifyPassword } from "./passwordService";
+import { hashPassword, verifyPassword } from "./passwordService";
 import { User } from "../models/user";
 import { UserRepository } from "../repositories/userRepository";
 import { PasswordResetTokenRepository } from "../repositories/passwordResetTokenRepository";
-import { hashPassword } from "./passwordService";
+import { EmailVerificationTokenRepository } from "../repositories/emailVerificationTokenRepository";
 import { v4 as uuidv4 } from "uuid";
 import {
     generateAccessToken,
     generateRefreshToken,
     verifyRefreshToken,
 } from "./tokenService";
+import { AuthError } from "./authErrors";
+import {
+    verificationCodeMatches,
+} from "./verificationCodeService";
+import {
+    issueEmailVerificationCode,
+    type VerificationDeliveryResult,
+} from "../services/emailVerificationService";
+import { verifyGoogleIdToken } from "./googleTokenService";
+import { toPublicUser } from "./userPresenter";
+
+const VERIFICATION_RESEND_COOLDOWN_MS = 30 * 1000;
+const MAX_VERIFICATION_ATTEMPTS = 5;
 
 export interface RegisterInput {
     name: string;
@@ -28,16 +41,22 @@ export class AuthService {
     constructor(
         private userRepository: UserRepository,
         private refreshSessionRepository: RefreshSessionRepository,
-        private passwordResetTokenRepository: PasswordResetTokenRepository
+        private passwordResetTokenRepository: PasswordResetTokenRepository,
+        private emailVerificationTokenRepository: EmailVerificationTokenRepository =
+            new EmailVerificationTokenRepository()
     ) { }
 
     public async register(
         input: RegisterInput
-    ): Promise<User> {
+    ): Promise<{
+        user: User;
+        emailSent: boolean;
+        devVerificationCode?: string;
+    }> {
 
-        const name = input.name.trim();
+        const name = input.name?.trim();
         const email = input.email
-            .trim()
+            ?.trim()
             .toLowerCase();
 
         if (!name) {
@@ -70,16 +89,33 @@ export class AuthService {
         const passwordHash =
             await hashPassword(input.password);
 
+        const now = new Date();
+
         const user: User = {
             id: crypto.randomUUID(),
             name,
             email,
             passwordHash,
-            createdAt: new Date(),
-            updatedAt: new Date(),
+            emailVerified: false,
+            authProvider: "local",
+            googleId: null,
+            createdAt: now,
+            updatedAt: now,
         };
 
-        return this.userRepository.create(user);
+        const createdUser =
+            await this.userRepository.create(user);
+
+        const delivery =
+            await this.issueVerificationCode(createdUser);
+
+        return {
+            user: createdUser,
+            emailSent: delivery.delivered,
+            ...(delivery.devCode
+                ? { devVerificationCode: delivery.devCode }
+                : {}),
+        };
     }
 
     public async login(input: LoginInput) {
@@ -94,7 +130,7 @@ export class AuthService {
         const user =
             await this.userRepository.findByEmail(email);
 
-        if (!user) {
+        if (!user || !user.passwordHash) {
             throw new Error("Invalid email or password.");
         }
 
@@ -108,42 +144,248 @@ export class AuthService {
             throw new Error("Invalid email or password.");
         }
 
-        const accessToken =
-            generateAccessToken(user.id);
+        if (!user.emailVerified) {
+            throw new AuthError(
+                "Please verify your email before signing in.",
+                "EMAIL_NOT_VERIFIED",
+                403
+            );
+        }
 
-        const refreshToken =
-            generateRefreshToken(user.id);
+        return this.createSession(user);
+    }
 
-        const refreshSessionId =
-            uuidv4();
+    public async googleLogin(idToken: string) {
 
-        const now = new Date();
+        if (!idToken || typeof idToken !== "string") {
+            throw new AuthError(
+                "Google ID token is required.",
+                "INVALID_GOOGLE_TOKEN",
+                400
+            );
+        }
 
-        const expiresAt = new Date(
-            now.getTime() +
-            7 * 24 * 60 * 60 * 1000
-        );
+        let profile;
 
-        await this.refreshSessionRepository.create(
-            {
-                id: refreshSessionId,
-                userId: user.id,
-                refreshTokenHash: refreshToken,
-                createdAt: now,
-                expiresAt,
-                revokedAt: null,
+        try {
+            profile = await verifyGoogleIdToken(idToken);
+        } catch (error) {
+            const message =
+                error instanceof Error &&
+                error.message.includes("not configured")
+                    ? error.message
+                    : "Invalid Google ID token.";
+
+            throw new AuthError(
+                message,
+                "INVALID_GOOGLE_TOKEN",
+                401
+            );
+        }
+
+        let user =
+            await this.userRepository.findByGoogleId(profile.googleId);
+
+        if (!user) {
+            const existingByEmail =
+                await this.userRepository.findByEmail(profile.email);
+
+            if (existingByEmail) {
+                if (
+                    existingByEmail.googleId &&
+                    existingByEmail.googleId !== profile.googleId
+                ) {
+                    throw new AuthError(
+                        "This email is already linked to a different Google account.",
+                        "GOOGLE_ACCOUNT_CONFLICT",
+                        409
+                    );
+                }
+
+                const linkedUser =
+                    await this.userRepository.linkGoogleAccount(
+                        existingByEmail.id,
+                        profile.googleId,
+                        profile.emailVerified
+                    );
+
+                if (!linkedUser) {
+                    throw new AuthError(
+                        "User not found.",
+                        "USER_NOT_FOUND",
+                        404
+                    );
+                }
+
+                await this.emailVerificationTokenRepository
+                    .invalidateUserTokens(linkedUser.id);
+
+                user = linkedUser;
+            } else {
+                const now = new Date();
+
+                user = await this.userRepository.create({
+                    id: crypto.randomUUID(),
+                    name: profile.name,
+                    email: profile.email,
+                    passwordHash: null,
+                    emailVerified: true,
+                    authProvider: "google",
+                    googleId: profile.googleId,
+                    createdAt: now,
+                    updatedAt: now,
+                });
             }
-        );
+        }
+
+        return this.createSession(user);
+    }
+
+    public async verifyEmail(
+        email: string,
+        code: string
+    ): Promise<{ message: string }> {
+
+        const normalizedEmail =
+            email?.trim().toLowerCase();
+        const normalizedCode =
+            typeof code === "string" ? code.trim() : "";
+
+        if (!normalizedEmail || !normalizedCode) {
+            throw new AuthError(
+                "Email and verification code are required.",
+                "INVALID_VERIFICATION_CODE",
+                400
+            );
+        }
+
+        const user =
+            await this.userRepository.findByEmail(normalizedEmail);
+
+        if (!user) {
+            throw new AuthError(
+                "Invalid or expired verification code.",
+                "INVALID_VERIFICATION_CODE",
+                400
+            );
+        }
+
+        if (user.emailVerified) {
+            return {
+                message: "Email is already verified.",
+            };
+        }
+
+        const token =
+            await this.emailVerificationTokenRepository
+                .findLatestActiveForUser(user.id);
+
+        if (!token || token.attempts >= MAX_VERIFICATION_ATTEMPTS) {
+            if (token) {
+                await this.emailVerificationTokenRepository
+                    .markUsed(token.id);
+            }
+
+            throw new AuthError(
+                "Invalid or expired verification code.",
+                "INVALID_VERIFICATION_CODE",
+                400
+            );
+        }
+
+        if (!verificationCodeMatches(normalizedCode, token.codeHash)) {
+            await this.emailVerificationTokenRepository
+                .incrementAttempts(token.id);
+
+            if (token.attempts + 1 >= MAX_VERIFICATION_ATTEMPTS) {
+                await this.emailVerificationTokenRepository
+                    .markUsed(token.id);
+            }
+
+            throw new AuthError(
+                "Invalid or expired verification code.",
+                "INVALID_VERIFICATION_CODE",
+                400
+            );
+        }
+
+        await this.emailVerificationTokenRepository
+            .markUsed(token.id);
+
+        await this.userRepository.markEmailVerified(user.id);
 
         return {
-            accessToken,
-            refreshToken,
-            user: {
-                id: user.id,
-                name: user.name,
-                email: user.email,
-                createdAt: user.createdAt,
-            },
+            message: "Email verified successfully.",
+        };
+    }
+
+    public async resendVerificationEmail(
+        email: string
+    ): Promise<{
+        message: string;
+        verificationSent: boolean;
+        expiresAt: Date;
+        devVerificationCode?: string;
+    }> {
+
+        const normalizedEmail =
+            email?.trim().toLowerCase();
+
+        if (!normalizedEmail) {
+            throw new AuthError(
+                "Email is required.",
+                "INVALID_EMAIL",
+                400
+            );
+        }
+
+        const user =
+            await this.userRepository.findByEmail(normalizedEmail);
+
+        if (!user) {
+            throw new AuthError(
+                "User not found.",
+                "USER_NOT_FOUND",
+                404
+            );
+        }
+
+        if (user.emailVerified) {
+            throw new AuthError(
+                "Email is already verified.",
+                "EMAIL_ALREADY_VERIFIED",
+                400
+            );
+        }
+
+        const existingToken =
+            await this.emailVerificationTokenRepository
+                .findLatestActiveForUser(user.id);
+
+        if (
+            existingToken &&
+            Date.now() - existingToken.createdAt.getTime() <
+            VERIFICATION_RESEND_COOLDOWN_MS
+        ) {
+            throw new AuthError(
+                "Please wait a moment before requesting another verification code.",
+                "VERIFICATION_COOLDOWN",
+                429
+            );
+        }
+
+        const delivery =
+            await this.issueVerificationCode(user);
+
+        return {
+            message: delivery.delivered
+                ? "Verification code sent to your email."
+                : "Verification code generated.",
+            verificationSent: delivery.delivered,
+            expiresAt: delivery.expiresAt,
+            ...(delivery.devCode
+                ? { devVerificationCode: delivery.devCode }
+                : {}),
         };
     }
 
@@ -154,12 +396,7 @@ export class AuthService {
             throw new Error("User not found.");
         }
 
-        return {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            createdAt: user.createdAt,
-        };
+        return toPublicUser(user);
     }
 
     public async refresh(refreshToken: string) {
@@ -281,6 +518,12 @@ export class AuthService {
 
         if (!user) {
             throw new Error("User not found.");
+        }
+
+        if (!user.passwordHash) {
+            throw new Error(
+                "This account does not have a password. Use Google sign-in or reset your password."
+            );
         }
 
         const currentPasswordValid =
@@ -430,5 +673,49 @@ export class AuthService {
         await this.passwordResetTokenRepository
             .invalidateUserTokens(user.id);
     }
-}
 
+    private async issueVerificationCode(
+        user: User
+    ): Promise<VerificationDeliveryResult> {
+
+        return issueEmailVerificationCode(
+            user,
+            this.emailVerificationTokenRepository
+        );
+    }
+
+    private async createSession(user: User) {
+        const accessToken =
+            generateAccessToken(user.id);
+
+        const refreshToken =
+            generateRefreshToken(user.id);
+
+        const refreshSessionId =
+            uuidv4();
+
+        const now = new Date();
+
+        const expiresAt = new Date(
+            now.getTime() +
+            7 * 24 * 60 * 60 * 1000
+        );
+
+        await this.refreshSessionRepository.create(
+            {
+                id: refreshSessionId,
+                userId: user.id,
+                refreshTokenHash: refreshToken,
+                createdAt: now,
+                expiresAt,
+                revokedAt: null,
+            }
+        );
+
+        return {
+            accessToken,
+            refreshToken,
+            user: toPublicUser(user),
+        };
+    }
+}

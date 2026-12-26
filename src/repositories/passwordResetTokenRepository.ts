@@ -93,6 +93,15 @@ export class PasswordResetTokenRepository {
         );
     }
 
+    public async deleteAllForUser(
+        userId: string
+    ): Promise<void> {
+
+        await PasswordResetTokenModel.deleteMany({
+            userId,
+        });
+    }
+
     private databaseToToken(
         document: PasswordResetTokenDocument
     ): PasswordResetToken {
